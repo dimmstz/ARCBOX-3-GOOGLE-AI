@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="releases"><img src="https://img.shields.io/badge/Vers%C3%A3o-v1.0.40-blue.svg?style=flat-square&logo=android" alt="Versão v1.0.40"></a>
+  <a href="releases"><img src="https://img.shields.io/badge/Vers%C3%A3o-v1.0.41-blue.svg?style=flat-square&logo=android" alt="Versão v1.0.41"></a>
   <img src="https://img.shields.io/badge/Android-10%20a%2016-green.svg?style=flat-square" alt="Compatibilidade Android">
   <img src="https://img.shields.io/badge/Jetpack%20Compose-M3-purple.svg?style=flat-square" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/Kotlin-100%25-orange.svg?style=flat-square" alt="Kotlin">
@@ -18,7 +18,19 @@
 
 ---
 
-## 🚀 Novidades da Versão v1.0.40
+## 🚀 Novidades da Versão v1.0.41
+
+- 🧹 **Otimização e Limpeza na Tela de Apps Instalados**:
+  - Removidos a barra superior de filtros de categoria (`Todos`, `Imagens`, `Vídeos`, `Áudios`), o cabeçalho de breadcrumb (`Armazenamento`) e o Floating Action Button (FAB) / menu de criação de arquivos e pastas ao visualizar os aplicativos instalados (usuário e sistema), além de estado vazio dedicado sem ações inconsistentes.
+- 🎨 **Auditoria Completa de Interface, Responsividade e Fluxos**:
+  - Ajustes de layout, tipografia, áreas seguras (notch, barras de sistema e teclado `imePadding`), contraste e alvos de toque mínimos (`48dp`) em modais, visualizadores (PDF, Código, Mídia, ZIP, APK), dashboard de armazenamento, lixeira, configurações e navegação.
+  - Prevenção de cliques duplos, validação de formulários, preservação de estados e novos testes automatizados (`AuditFlowsAndFormsTest`).
+
+---
+
+## 📋 Histórico de Versões
+
+### v1.0.40
 
 - 🔐 **Preenchimento Automático Nativo do Android no Login em Nuvem**:
   - Suporte nativo ao gerenciador de senhas do Android (`AutofillNode`, `LocalAutofill`, `LocalAutofillTree` e `AutofillManager.requestAutofill`) diretamente nos campos de e-mail/usuário e senha do modal de conexão (`OAuthCloudConnectModal`), incluindo botão rápido para acionar o preenchimento e registro automático de credenciais ao concluir o login.
@@ -26,10 +38,6 @@
   - Campo de senha renomeado para **"Senha do usuário"** com layout em linha única e ações de teclado (`ImeAction.Next` / `ImeAction.Done`).
   - Removidos o card redundante *"Usar a Senha Salva do Google"* (WebView auxiliar) e o botão *"Criar Pasta Segura Offline"*, substituindo a barra de abas por um seletor em pílula com rolagem e ajuste ao teclado (`verticalScroll` + `imePadding`).
   - Adicionados testes de UI em Robolectric (`OAuthCloudConnectModalTest`) validando o preenchimento automático e a limpeza do modal.
-
----
-
-## 📋 Histórico de Versões
 
 ### v1.0.39
 

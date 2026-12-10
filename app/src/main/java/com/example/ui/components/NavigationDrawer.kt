@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -70,12 +71,15 @@ fun ArcboxNavigationDrawerContent(
     ModalDrawerSheet(
         drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(310.dp)
+        modifier = Modifier
+            .fillMaxWidth(0.86f)
+            .widthIn(min = 260.dp, max = 320.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(bottom = 24.dp)
         ) {
             // Header Section
@@ -227,14 +231,19 @@ fun ArcboxNavigationDrawerContent(
                                             style = MaterialTheme.typography.bodySmall,
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f, fill = false)
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                         if (volume.totalBytes > 0) {
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "${(volume.usedRatio * 100).toInt()}%",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -282,12 +291,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text("MEGA", fontWeight = FontWeight.SemiBold)
+                            Text("MEGA", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = if (megaEmail.isNotBlank()) megaEmail else "Conectado • 50 GB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -313,7 +324,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFD9272E),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -329,12 +342,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text("Google Drive", fontWeight = FontWeight.SemiBold)
+                            Text("Google Drive", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = if (driveEmail.isNotBlank()) driveEmail else "Conectado • 15 GB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -360,7 +375,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4285F4),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -376,12 +393,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text("OneDrive", fontWeight = FontWeight.SemiBold)
+                            Text("OneDrive", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = if (onedriveEmail.isNotBlank()) onedriveEmail else "Conectado • 5 GB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -407,7 +426,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF0078D4),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -423,12 +444,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text("Dropbox", fontWeight = FontWeight.SemiBold)
+                            Text("Dropbox", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = if (dropboxEmail.isNotBlank()) dropboxEmail else "Conectado • 2 GB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -454,7 +477,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF0061FE),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -470,12 +495,19 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text(if (matchedSafMf != null) matchedSafMf.name else "MediaFire", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (matchedSafMf != null) matchedSafMf.name else "MediaFire",
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = if (matchedSafMf != null) "Nativo Android • SAF" else if (mediafireEmail.isNotBlank()) mediafireEmail else "Conectado • 10 GB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -501,7 +533,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF0070F0),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -516,12 +550,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text("WebDAV", fontWeight = FontWeight.SemiBold)
+                            Text("WebDAV", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = if (webdavEmail.isNotBlank()) webdavEmail else "Conectado",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -547,7 +583,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -561,12 +599,14 @@ fun ArcboxNavigationDrawerContent(
                 NavigationDrawerItem(
                     label = {
                         Column {
-                            Text(vol.name, fontWeight = FontWeight.SemiBold)
+                            Text(vol.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = "Conectado",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -592,7 +632,9 @@ fun ArcboxNavigationDrawerContent(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     },
@@ -638,12 +680,14 @@ fun ArcboxNavigationDrawerContent(
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Adicionar Nuvem",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 val subtitleText = if (availableClouds.size == allCloudProviders.size) {
                                     "MEGA, Google Drive, OneDrive, WebDAV..."
@@ -654,10 +698,13 @@ fun ArcboxNavigationDrawerContent(
                                     text = subtitleText,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.primary
@@ -677,7 +724,9 @@ fun ArcboxNavigationDrawerContent(
                                     text = "Conectar",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -822,7 +871,7 @@ fun ArcboxNavigationDrawerContent(
             val toolIconTint = MaterialTheme.colorScheme.primary
 
             NavigationDrawerItem(
-                label = { Text("Aplicativos instalados") },
+                label = { Text("Aplicativos instalados", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 selected = isAppManagerOpen,
                 onClick = {
                     onOpenAppManager()
@@ -833,7 +882,7 @@ fun ArcboxNavigationDrawerContent(
             )
 
             NavigationDrawerItem(
-                label = { Text("Análise e Limpeza") },
+                label = { Text("Análise e Limpeza", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 selected = false,
                 onClick = {
                     onOpenStorageDashboard()
@@ -856,7 +905,7 @@ fun ArcboxNavigationDrawerContent(
             )
 
             NavigationDrawerItem(
-                label = { Text("Recursos & Permissões") },
+                label = { Text("Recursos & Permissões", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 selected = false,
                 onClick = {
                     onOpenWelcomeOnboarding()
@@ -867,7 +916,7 @@ fun ArcboxNavigationDrawerContent(
             )
 
             NavigationDrawerItem(
-                label = { Text("Configurações do App") },
+                label = { Text("Configurações do App", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 selected = false,
                 onClick = {
                     onOpenSettings()
@@ -897,7 +946,9 @@ fun DrawerCategoryItem(
             Text(
                 text = label,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) color else MaterialTheme.colorScheme.onSurface
+                color = if (isSelected) color else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         selected = isSelected,

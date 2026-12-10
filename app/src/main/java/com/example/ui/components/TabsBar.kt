@@ -58,11 +58,13 @@ fun ArcboxTabsBar(
                         color = if (isActive) activeContainerColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         border = if (isActive) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)) else null,
                         shadowElevation = if (isActive) 1.dp else 0.dp,
-                        modifier = Modifier.widthIn(max = 160.dp)
+                        modifier = Modifier
+                            .widthIn(min = 84.dp, max = 168.dp)
+                            .heightIn(min = 40.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(start = 10.dp, end = if (tabs.size > 1) 4.dp else 10.dp, top = 4.dp, bottom = 4.dp)
                         ) {
                             Icon(
                                 Icons.Default.Folder,
@@ -77,34 +79,40 @@ fun ArcboxTabsBar(
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isActive) activeContentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             if (tabs.size > 1) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Fechar Aba",
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .clickable { onCloseTab(tab.id) },
-                                    tint = if (isActive) activeContentColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onCloseTab(tab.id) }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Fechar Aba",
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (isActive) activeContentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
             val addIconTint = MaterialTheme.colorScheme.primary
 
             // Add tab button
             IconButton(
                 onClick = onAddTab,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     Icons.Default.Add,

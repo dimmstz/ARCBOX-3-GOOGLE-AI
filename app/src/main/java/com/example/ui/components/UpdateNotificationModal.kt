@@ -16,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -43,6 +45,9 @@ fun UpdateNotificationModal(
     val context = androidx.compose.ui.platform.LocalContext.current
     val installedVersion = UpdateConfig.getInstalledVersionName(context)
     var showFullChangelog by remember { mutableStateOf(false) }
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val emeraldTint = if (isDarkSurface) Color(0xFF34D399) else Color(0xFF047857)
+    val emeraldButtonContainer = if (isDarkSurface) Color(0xFF059669) else Color(0xFF047857)
 
     Dialog(
         onDismissRequest = onCancelAndDismiss,
@@ -83,7 +88,7 @@ fun UpdateNotificationModal(
                                 imageVector = if (updateStatus is UpdateStatus.DownloadCompleted) Icons.Default.CheckCircle
                                 else Icons.Default.SystemUpdate,
                                 contentDescription = null,
-                                tint = if (updateStatus is UpdateStatus.DownloadCompleted) Color(0xFF10B981)
+                                tint = if (updateStatus is UpdateStatus.DownloadCompleted) emeraldTint
                                 else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(26.dp)
                             )
@@ -97,13 +102,17 @@ fun UpdateNotificationModal(
                             text = if (updateStatus is UpdateStatus.DownloadCompleted) "Pronto para Instalar"
                             else "Nova Versão Disponível",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "ArcBox v${releaseInfo.targetVersionName} (Atual: v$installedVersion)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -208,13 +217,17 @@ fun UpdateNotificationModal(
                 if (releaseInfo.changelog.length > 150) {
                     TextButton(
                         onClick = { showFullChangelog = !showFullChangelog },
-                        modifier = Modifier.align(Alignment.End),
-                        contentPadding = PaddingValues(0.dp)
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .defaultMinSize(minHeight = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = if (showFullChangelog) "Recolher" else "Ver completo",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -297,7 +310,10 @@ fun UpdateNotificationModal(
                             Button(
                                 onClick = onInstallDownloadedApk,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = emeraldButtonContainer,
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 48.dp)
@@ -306,7 +322,13 @@ fun UpdateNotificationModal(
                             ) {
                                 Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Instalar Atualização Agora", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Instalar Atualização Agora",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             OutlinedButton(
@@ -317,7 +339,7 @@ fun UpdateNotificationModal(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("update_modal_cancel_completed_button")
                             ) {
-                                Text("Cancelar")
+                                Text("Cancelar", maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -342,6 +364,8 @@ fun UpdateNotificationModal(
                                 Text(
                                     text = "Cancelar",
                                     maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
@@ -350,7 +374,7 @@ fun UpdateNotificationModal(
                                 onClick = { onDownloadAndInstall(releaseInfo) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
-                                    .weight(1.5f)
+                                    .weight(1.45f)
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("update_modal_download_button"),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
@@ -362,6 +386,7 @@ fun UpdateNotificationModal(
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
                                 )
                             }

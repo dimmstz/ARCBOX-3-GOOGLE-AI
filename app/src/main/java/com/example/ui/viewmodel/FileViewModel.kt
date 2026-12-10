@@ -466,10 +466,13 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 ?: currentSelected ?: volumes.firstOrNull()
 
             _uiState.update {
+                val activePaths = files.mapTo(HashSet()) { f -> f.path }
+                val prunedSelection = it.selectedItems.filterTo(HashSet()) { sel -> sel.path in activePaths }
                 it.copy(
                     currentFiles = files,
                     storageVolumes = volumes,
                     selectedVolume = matchedSelected,
+                    selectedItems = prunedSelection,
                     isLoading = false,
                     snackbarMessage = cloudSyncError ?: it.snackbarMessage
                 )
@@ -773,7 +776,16 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openAppManager() {
-        _uiState.update { it.copy(isAppManagerOpen = true, filterCategory = null, isFavoritesOnly = false, isRecentsOnly = false, appSubFilter = "USER") }
+        _uiState.update {
+            it.copy(
+                isAppManagerOpen = true,
+                filterCategory = null,
+                isFavoritesOnly = false,
+                isRecentsOnly = false,
+                selectedItems = emptySet(),
+                appSubFilter = "USER"
+            )
+        }
         refreshFiles()
     }
 
@@ -1465,11 +1477,27 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     // -------------------------------------------------------------
     // FILE OPERATIONS
     // -------------------------------------------------------------
+    private fun isBatchOperationActive(): Boolean = _uiState.value.operationStatusText != null
+
+    private fun isValidEntryName(rawName: String): Boolean {
+        val trimmed = rawName.trim()
+        return trimmed.isNotEmpty() &&
+            trimmed != "." &&
+            trimmed != ".." &&
+            !trimmed.contains('/') &&
+            !trimmed.contains('\u0000')
+    }
+
     fun createFolder(name: String) {
+        val trimmed = name.trim()
+        if (!isValidEntryName(trimmed)) {
+            showToast("Nome de pasta inválido.")
+            return
+        }
         viewModelScope.launch {
-            val success = repository.createFolder(_uiState.value.currentPath, name)
+            val success = repository.createFolder(_uiState.value.currentPath, trimmed)
             if (success) {
-                showToast("Pasta \"$name\" criada com sucesso!")
+                showToast("Pasta \"$trimmed\" criada com sucesso!")
                 refreshFiles()
             } else {
                 showToast("Não foi possível criar a pasta.")
@@ -1478,10 +1506,15 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createFile(name: String) {
+        val trimmed = name.trim()
+        if (!isValidEntryName(trimmed)) {
+            showToast("Nome de arquivo inválido.")
+            return
+        }
         viewModelScope.launch {
-            val success = repository.createFile(_uiState.value.currentPath, name)
+            val success = repository.createFile(_uiState.value.currentPath, trimmed)
             if (success) {
-                showToast("Arquivo \"$name\" criado com sucesso!")
+                showToast("Arquivo \"$trimmed\" criado com sucesso!")
                 refreshFiles()
             } else {
                 showToast("Não foi possível criar o arquivo.")
@@ -1490,10 +1523,16 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun renameItem(item: FileItem, newName: String) {
+        val trimmed = newName.trim()
+        if (!isValidEntryName(trimmed)) {
+            showToast("Nome inválido.")
+            return
+        }
+        if (trimmed == item.name) return
         viewModelScope.launch {
-            val success = repository.renameFile(item.path, newName)
+            val success = repository.renameFile(item.path, trimmed)
             if (success) {
-                showToast("Item renomeado para \"$newName\".")
+                showToast("Item renomeado para \"$trimmed\".")
                 refreshFiles()
             } else {
                 showToast("Falha ao renomear o item.")
@@ -1528,52 +1567,60 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pasteClipboard() {
+        if (isBatchOperationActive()) return
         val items = _uiState.value.clipboardItems
         val mode = _uiState.value.clipboardMode ?: return
         val targetPath = _uiState.value.currentPath
 
         if (items.isEmpty() || targetPath.isEmpty()) return
 
-        viewModelScope.launch {
+        currentOperationJob = viewModelScope.launch {
             val statusMsg = if (mode == ClipboardMode.COPY) "Copiando arquivos..." else "Movendo arquivos..."
-            _uiState.update { it.copy(operationStatusText = statusMsg) }
+            _uiState.update { it.copy(operationStatusText = statusMsg, operationProgress = 0f) }
 
             var count = 0
-            for (item in items) {
-                val customName = if (item.fileType == FileType.APK) {
-                    if (item.name.endsWith(".apk", ignoreCase = true)) item.name else "${item.name}.apk"
-                } else null
+            try {
+                for (item in items) {
+                    val customName = if (item.fileType == FileType.APK) {
+                        if (item.name.endsWith(".apk", ignoreCase = true)) item.name else "${item.name}.apk"
+                    } else null
 
-                val ok = if (mode == ClipboardMode.COPY) {
-                    repository.copyFile(item.path, targetPath, customFileName = customName) { progress ->
-                        _uiState.update { it.copy(operationProgress = progress) }
+                    val ok = if (mode == ClipboardMode.COPY) {
+                        repository.copyFile(item.path, targetPath, customFileName = customName) { progress ->
+                            _uiState.update { it.copy(operationProgress = progress) }
+                        }
+                    } else {
+                        repository.moveFile(item.path, targetPath, customFileName = customName) { progress ->
+                            _uiState.update { it.copy(operationProgress = progress) }
+                        }
                     }
-                } else {
-                    repository.moveFile(item.path, targetPath, customFileName = customName) { progress ->
-                        _uiState.update { it.copy(operationProgress = progress) }
-                    }
+                    if (ok) count++
                 }
-                if (ok) count++
-            }
 
-            _uiState.update {
-                it.copy(
-                    operationStatusText = null,
-                    operationProgress = null,
-                    clipboardItems = emptySet(),
-                    clipboardMode = null
-                )
-            }
+                _uiState.update {
+                    it.copy(
+                        operationStatusText = null,
+                        operationProgress = null,
+                        clipboardItems = emptySet(),
+                        clipboardMode = null
+                    )
+                }
 
-            val actionMsg = if (mode == ClipboardMode.COPY) "copiado(s)" else "movido(s)"
-            if (count == 0) {
-                showToast("Não foi possível concluir a operação. Verifique a conexão com o destino.")
-            } else if (count < items.size) {
-                showToast("$count de ${items.size} item(ns) $actionMsg.")
-            } else {
-                showToast("$count item(ns) $actionMsg com sucesso!")
+                val actionMsg = if (mode == ClipboardMode.COPY) "copiado(s)" else "movido(s)"
+                if (count == 0) {
+                    showToast("Não foi possível concluir a operação. Verifique a conexão com o destino.")
+                } else if (count < items.size) {
+                    showToast("$count de ${items.size} item(ns) $actionMsg.")
+                } else {
+                    showToast("$count item(ns) $actionMsg com sucesso!")
+                }
+                refreshFiles()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            refreshFiles()
         }
     }
 
@@ -1588,85 +1635,109 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun copySelected(targetPath: String) {
-        viewModelScope.launch {
-            val selected = _uiState.value.selectedItems
-            _uiState.update { it.copy(operationStatusText = "Copiando arquivos...") }
+        if (isBatchOperationActive()) return
+        val selected = _uiState.value.selectedItems
+        if (selected.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
+            _uiState.update { it.copy(operationStatusText = "Copiando arquivos...", operationProgress = 0f) }
 
             var count = 0
-            for (item in selected) {
-                val ok = repository.copyFile(item.path, targetPath) { progress ->
-                    _uiState.update { it.copy(operationProgress = progress) }
+            try {
+                for (item in selected) {
+                    val ok = repository.copyFile(item.path, targetPath) { progress ->
+                        _uiState.update { it.copy(operationProgress = progress) }
+                    }
+                    if (ok) count++
                 }
-                if (ok) count++
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
+                if (count == 0) {
+                    showToast("Falha ao copiar item(ns). Verifique o destino e a conexão.")
+                } else if (count < selected.size) {
+                    showToast("$count de ${selected.size} item(ns) copiado(s).")
+                } else {
+                    showToast("$count item(ns) copiado(s) com sucesso!")
+                }
+                refreshFiles()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
-            if (count == 0) {
-                showToast("Falha ao copiar item(ns). Verifique o destino e a conexão.")
-            } else if (count < selected.size) {
-                showToast("$count de ${selected.size} item(ns) copiado(s).")
-            } else {
-                showToast("$count item(ns) copiado(s) com sucesso!")
-            }
-            refreshFiles()
         }
     }
 
     fun moveSelected(targetPath: String) {
-        viewModelScope.launch {
-            val selected = _uiState.value.selectedItems
-            _uiState.update { it.copy(operationStatusText = "Movendo arquivos...") }
+        if (isBatchOperationActive()) return
+        val selected = _uiState.value.selectedItems
+        if (selected.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
+            _uiState.update { it.copy(operationStatusText = "Movendo arquivos...", operationProgress = 0f) }
 
             var count = 0
-            for (item in selected) {
-                val ok = repository.moveFile(item.path, targetPath) { progress ->
-                    _uiState.update { it.copy(operationProgress = progress) }
+            try {
+                for (item in selected) {
+                    val ok = repository.moveFile(item.path, targetPath) { progress ->
+                        _uiState.update { it.copy(operationProgress = progress) }
+                    }
+                    if (ok) count++
                 }
-                if (ok) count++
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
+                if (count == 0) {
+                    showToast("Falha ao mover item(ns). Verifique o destino e a conexão.")
+                } else if (count < selected.size) {
+                    showToast("$count de ${selected.size} item(ns) movido(s).")
+                } else {
+                    showToast("$count item(ns) movido(s) com sucesso!")
+                }
+                refreshFiles()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
-            if (count == 0) {
-                showToast("Falha ao mover item(ns). Verifique o destino e a conexão.")
-            } else if (count < selected.size) {
-                showToast("$count de ${selected.size} item(ns) movido(s).")
-            } else {
-                showToast("$count item(ns) movido(s) com sucesso!")
-            }
-            refreshFiles()
         }
     }
 
     fun deleteFilesDirectly(files: List<FileItem>, permanently: Boolean) {
-        viewModelScope.launch {
-            if (files.isEmpty()) return@launch
+        if (isBatchOperationActive() || files.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
             val total = files.size
             var count = 0
             val statusMsg = if (permanently) "Excluindo arquivos..." else "Movendo arquivos para a lixeira..."
             _uiState.update { it.copy(operationStatusText = statusMsg, operationProgress = 0f) }
-            if (permanently) {
-                for (item in files) {
-                    if (repository.deletePermanently(item)) count++
-                    _uiState.update { it.copy(operationProgress = count.toFloat() / total) }
+            try {
+                if (permanently) {
+                    for (item in files) {
+                        if (repository.deletePermanently(item)) count++
+                        _uiState.update { it.copy(operationProgress = count.toFloat() / total) }
+                    }
+                    showToast("$count arquivo(s) excluído(s) com sucesso")
+                } else {
+                    for (item in files) {
+                        if (repository.moveToTrash(item)) count++
+                        _uiState.update { it.copy(operationProgress = count.toFloat() / total) }
+                    }
+                    showToast("$count arquivo(s) removido(s) para lixeira")
                 }
-                showToast("$count arquivo(s) excluído(s) com sucesso")
-            } else {
-                for (item in files) {
-                    if (repository.moveToTrash(item)) count++
-                    _uiState.update { it.copy(operationProgress = count.toFloat() / total) }
-                }
-                showToast("$count arquivo(s) removido(s) para lixeira")
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
+                refreshFiles()
+                if (_uiState.value.isStorageDashboardOpen) refreshStorageDashboard()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
-            refreshFiles()
-            // Refresh storage stats too
-            if (_uiState.value.isStorageDashboardOpen) refreshStorageDashboard()
         }
     }
 
     fun deleteSelected(permanently: Boolean) {
-        viewModelScope.launch {
-            val selected = _uiState.value.selectedItems
-            if (selected.isEmpty()) return@launch
-            
+        if (isBatchOperationActive()) return
+        val selected = _uiState.value.selectedItems
+        if (selected.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
             val total = selected.size
             var count = 0
             val statusMsg = if (permanently) "Excluindo arquivos..." else "Movendo arquivos para a lixeira..."
@@ -1678,40 +1749,47 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 ) 
             }
             
-            if (permanently) {
-                for (item in selected) {
-                    if (repository.deletePermanently(item)) {
-                        count++
+            try {
+                if (permanently) {
+                    for (item in selected) {
+                        if (repository.deletePermanently(item)) {
+                            count++
+                        }
+                        val progress = count.toFloat() / total
+                        _uiState.update { it.copy(operationProgress = progress) }
                     }
-                    val progress = count.toFloat() / total
-                    _uiState.update { it.copy(operationProgress = progress) }
-                }
-                _uiState.update { 
-                    it.copy(
-                        selectedItems = emptySet(),
-                        operationStatusText = null,
-                        operationProgress = null
-                    ) 
-                }
-                showToast("arquivo excluído com sucesso")
-            } else {
-                for (item in selected) {
-                    if (repository.moveToTrash(item)) {
-                        count++
+                    _uiState.update { 
+                        it.copy(
+                            selectedItems = emptySet(),
+                            operationStatusText = null,
+                            operationProgress = null
+                        ) 
                     }
-                    val progress = count.toFloat() / total
-                    _uiState.update { it.copy(operationProgress = progress) }
+                    showToast("arquivo excluído com sucesso")
+                } else {
+                    for (item in selected) {
+                        if (repository.moveToTrash(item)) {
+                            count++
+                        }
+                        val progress = count.toFloat() / total
+                        _uiState.update { it.copy(operationProgress = progress) }
+                    }
+                    _uiState.update { 
+                        it.copy(
+                            selectedItems = emptySet(),
+                            operationStatusText = null,
+                            operationProgress = null
+                        ) 
+                    }
+                    showToast("arquivo removido para lixeira")
                 }
-                _uiState.update { 
-                    it.copy(
-                        selectedItems = emptySet(),
-                        operationStatusText = null,
-                        operationProgress = null
-                    ) 
-                }
-                showToast("arquivo removido para lixeira")
+                refreshFiles()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            refreshFiles()
         }
     }
 
@@ -1952,7 +2030,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun extractZipArchive(item: FileItem, targetDirectory: String = _uiState.value.currentPath) {
-        viewModelScope.launch {
+        if (isBatchOperationActive()) return
+        currentOperationJob = viewModelScope.launch {
             val zipFile = repository.resolveFile(item.path)
             val parentFolder = zipFile.parentFile ?: File(targetDirectory)
             val folderName = zipFile.nameWithoutExtension.ifEmpty { "Extraido" }
@@ -1961,29 +2040,37 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 destDir.mkdirs()
             }
 
-            _uiState.update { it.copy(operationStatusText = "Extraindo ${item.name}...") }
-            val success = repository.extractZip(item.path, destDir.absolutePath) { progress, name ->
-                _uiState.update { it.copy(operationProgress = progress) }
-            }
-            _uiState.update { 
-                it.copy(
-                    operationStatusText = null, 
-                    operationProgress = null,
-                    activeZipFile = null,
-                    activeZipEntries = emptyList()
-                ) 
-            }
-            if (success) {
-                showToast("Extraído com sucesso na pasta '${folderName}'!")
+            _uiState.update { it.copy(operationStatusText = "Extraindo ${item.name}...", operationProgress = 0f) }
+            try {
+                val success = repository.extractZip(item.path, destDir.absolutePath) { progress, _ ->
+                    _uiState.update { it.copy(operationProgress = progress) }
+                }
+                _uiState.update { 
+                    it.copy(
+                        operationStatusText = null, 
+                        operationProgress = null,
+                        activeZipFile = null,
+                        activeZipEntries = emptyList()
+                    ) 
+                }
+                if (success) {
+                    showToast("Extraído com sucesso na pasta '${folderName}'!")
+                    refreshFiles()
+                } else {
+                    showToast("Erro ao extrair o arquivo.")
+                }
+            } catch (e: CancellationException) {
                 refreshFiles()
-            } else {
-                showToast("Erro ao extrair o arquivo.")
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
         }
     }
 
     fun openAndExtractZipArchive(item: FileItem, targetDirectory: String = _uiState.value.currentPath) {
-        viewModelScope.launch {
+        if (isBatchOperationActive()) return
+        currentOperationJob = viewModelScope.launch {
             val context = getApplication<Application>().applicationContext
             val zipFile = repository.resolveFile(item.path)
             
@@ -2000,29 +2087,36 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 tempDir.mkdirs()
             }
 
-            _uiState.update { it.copy(operationStatusText = "Abrindo ${item.name}...") }
-            val success = repository.extractZip(item.path, tempDir.absolutePath) { progress, name ->
-                _uiState.update { it.copy(operationProgress = progress) }
-            }
-            _uiState.update { 
-                it.copy(
-                    operationStatusText = null, 
-                    operationProgress = null,
-                    activeZipFile = null,
-                    activeZipEntries = emptyList(),
-                    tempZipSourcePath = item.path
-                ) 
-            }
-            if (success) {
-                navigateToDirectory(tempDir.absolutePath)
-            } else {
-                showToast("Erro ao abrir o arquivo ZIP.")
+            _uiState.update { it.copy(operationStatusText = "Abrindo ${item.name}...", operationProgress = 0f) }
+            try {
+                val success = repository.extractZip(item.path, tempDir.absolutePath) { progress, _ ->
+                    _uiState.update { it.copy(operationProgress = progress) }
+                }
+                _uiState.update { 
+                    it.copy(
+                        operationStatusText = null, 
+                        operationProgress = null,
+                        activeZipFile = null,
+                        activeZipEntries = emptyList(),
+                        tempZipSourcePath = item.path
+                    ) 
+                }
+                if (success) {
+                    navigateToDirectory(tempDir.absolutePath)
+                } else {
+                    showToast("Erro ao abrir o arquivo ZIP.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
         }
     }
 
     fun extractIndividualFileFromTemp(item: FileItem) {
-        viewModelScope.launch(Dispatchers.IO) {
+        if (isBatchOperationActive()) return
+        currentOperationJob = viewModelScope.launch(Dispatchers.IO) {
             val originalZipPath = _uiState.value.tempZipSourcePath ?: return@launch
             val originalZipFile = File(originalZipPath)
             val originalParentDir = originalZipFile.parentFile ?: return@launch
@@ -2054,6 +2148,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     showToast("Erro: arquivo fonte não encontrado.")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 showToast("Erro ao extrair o arquivo: ${e.message}")
@@ -2107,20 +2203,35 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun compressSelectedToZip(zipName: String) {
-        viewModelScope.launch {
-            val selected = _uiState.value.selectedItems.map { it.path }
-            val targetZip = File(_uiState.value.currentPath, if (zipName.endsWith(".zip")) zipName else "$zipName.zip").absolutePath
-            _uiState.update { it.copy(operationStatusText = "Criando arquivo ZIP...") }
+        if (isBatchOperationActive()) return
+        val trimmed = zipName.trim()
+        if (!isValidEntryName(trimmed)) {
+            showToast("Nome do arquivo ZIP inválido.")
+            return
+        }
+        val selected = _uiState.value.selectedItems.map { it.path }
+        if (selected.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
+            val finalZipName = if (trimmed.endsWith(".zip", ignoreCase = true)) trimmed else "$trimmed.zip"
+            val targetZip = File(_uiState.value.currentPath, finalZipName).absolutePath
+            _uiState.update { it.copy(operationStatusText = "Criando arquivo ZIP...", operationProgress = 0f) }
 
-            val success = repository.createZip(selected, targetZip) { progress, file ->
-                _uiState.update { it.copy(operationProgress = progress) }
-            }
-            _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
-            if (success) {
-                showToast("Arquivo ZIP criado com sucesso!")
+            try {
+                val success = repository.createZip(selected, targetZip) { progress, _ ->
+                    _uiState.update { it.copy(operationProgress = progress) }
+                }
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null, selectedItems = emptySet()) }
+                if (success) {
+                    showToast("Arquivo ZIP criado com sucesso!")
+                    refreshFiles()
+                } else {
+                    showToast("Erro ao criar o arquivo ZIP.")
+                }
+            } catch (e: CancellationException) {
                 refreshFiles()
-            } else {
-                showToast("Erro ao criar o arquivo ZIP.")
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
         }
     }
@@ -2312,8 +2423,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restoreSelectedTrashItems(items: Set<TrashEntity>) {
-        viewModelScope.launch {
-            if (items.isEmpty()) return@launch
+        if (isBatchOperationActive() || items.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
             val total = items.size
             var count = 0
             _uiState.update { 
@@ -2322,21 +2433,28 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                     operationProgress = 0f
                 ) 
             }
-            for (item in items) {
-                if (repository.restoreFromTrash(item)) {
-                    count++
+            try {
+                for (item in items) {
+                    if (repository.restoreFromTrash(item)) {
+                        count++
+                    }
+                    val progress = count.toFloat() / total
+                    _uiState.update { it.copy(operationProgress = progress) }
                 }
-                val progress = count.toFloat() / total
-                _uiState.update { it.copy(operationProgress = progress) }
+                _uiState.update { 
+                    it.copy(
+                        operationStatusText = null,
+                        operationProgress = null
+                    ) 
+                }
+                showToast("$count item(ns) restaurado(s) com sucesso!")
+                refreshFiles()
+            } catch (e: CancellationException) {
+                refreshFiles()
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            _uiState.update { 
-                it.copy(
-                    operationStatusText = null,
-                    operationProgress = null
-                ) 
-            }
-            showToast("$count item(ns) restaurado(s) com sucesso!")
-            refreshFiles()
         }
     }
 
@@ -2348,8 +2466,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteSelectedTrashPermanently(items: Set<TrashEntity>) {
-        viewModelScope.launch {
-            if (items.isEmpty()) return@launch
+        if (isBatchOperationActive() || items.isEmpty()) return
+        currentOperationJob = viewModelScope.launch {
             val total = items.size
             var count = 0
             _uiState.update { 
@@ -2358,44 +2476,54 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
                     operationProgress = 0f
                 ) 
             }
-            for (item in items) {
-                if (repository.permanentlyDeleteTrash(item)) {
-                    count++
+            try {
+                for (item in items) {
+                    if (repository.permanentlyDeleteTrash(item)) {
+                        count++
+                    }
+                    val progress = count.toFloat() / total
+                    _uiState.update { it.copy(operationProgress = progress) }
                 }
-                val progress = count.toFloat() / total
-                _uiState.update { it.copy(operationProgress = progress) }
+                _uiState.update { 
+                    it.copy(
+                        operationStatusText = null,
+                        operationProgress = null
+                    ) 
+                }
+                showToast("$count item(ns) excluído(s) permanentemente.")
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            _uiState.update { 
-                it.copy(
-                    operationStatusText = null,
-                    operationProgress = null
-                ) 
-            }
-            showToast("$count item(ns) excluído(s) permanentemente.")
         }
     }
 
     fun emptyTrashBin() {
-        viewModelScope.launch {
+        if (isBatchOperationActive()) return
+        currentOperationJob = viewModelScope.launch {
             _uiState.update { 
                 it.copy(
                     operationStatusText = "Esvaziando lixeira...",
                     operationProgress = 0f
                 ) 
             }
-            
-            // Query current items to get count or let it simulate quickly
-            _uiState.update { it.copy(operationProgress = 0.5f) }
-            repository.emptyTrashBin()
-            _uiState.update { it.copy(operationProgress = 1.0f) }
-            
-            _uiState.update { 
-                it.copy(
-                    operationStatusText = null,
-                    operationProgress = null
-                ) 
+            try {
+                _uiState.update { it.copy(operationProgress = 0.5f) }
+                repository.emptyTrashBin()
+                _uiState.update { it.copy(operationProgress = 1.0f) }
+                _uiState.update { 
+                    it.copy(
+                        operationStatusText = null,
+                        operationProgress = null
+                    ) 
+                }
+                showToast("Lixeira esvaziada.")
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _uiState.update { it.copy(operationStatusText = null, operationProgress = null) }
             }
-            showToast("Lixeira esvaziada.")
         }
     }
 
@@ -2682,6 +2810,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdatesManual() {
+        val currentStatus = _uiState.value.updateStatus
+        if (currentStatus is UpdateStatus.Checking || currentStatus is UpdateStatus.Downloading) return
         viewModelScope.launch {
             _uiState.update { it.copy(updateStatus = UpdateStatus.Checking) }
             val result = updateManager.checkLatestRelease()
@@ -2727,6 +2857,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadAndInstallUpdate(releaseInfo: UpdateReleaseInfo) {
+        if (_uiState.value.updateStatus is UpdateStatus.Downloading && downloadUpdateJob?.isActive == true) return
         downloadUpdateJob?.cancel()
         val job = viewModelScope.launch {
             val currentJob = coroutineContext[Job]

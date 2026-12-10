@@ -17,11 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.example.data.update.UpdateConfig
@@ -50,6 +52,10 @@ fun AppUpdateSection(
 ) {
     val context = LocalContext.current
     var showChangelogModal by remember { mutableStateOf(false) }
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val emeraldTint = if (isDarkSurface) Color(0xFF34D399) else Color(0xFF047857)
+    val emeraldTitleTint = if (isDarkSurface) Color(0xFF6EE7B7) else Color(0xFF065F46)
+    val emeraldButtonContainer = if (isDarkSurface) Color(0xFF059669) else Color(0xFF047857)
 
     SettingsSectionCard(
         title = "Atualizações do ArcBox",
@@ -106,7 +112,7 @@ fun AppUpdateSection(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = Color(0xFF10B981),
+                                    tint = emeraldTint,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -152,7 +158,7 @@ fun AppUpdateSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = when (updateStatus) {
                             is UpdateStatus.UpdateAvailable -> MaterialTheme.colorScheme.primary
-                            is UpdateStatus.DownloadCompleted -> Color(0xFF10B981)
+                            is UpdateStatus.DownloadCompleted -> emeraldTint
                             is UpdateStatus.Error -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -194,12 +200,14 @@ fun AppUpdateSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = info.releaseName.ifBlank { "ArcBox v${info.targetVersionName}" },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Tamanho: ${formatFileSize(info.apkSizeBytes)}",
@@ -209,6 +217,7 @@ fun AppUpdateSection(
                             }
 
                             if (info.isMandatory) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
                                     color = MaterialTheme.colorScheme.errorContainer
@@ -218,6 +227,8 @@ fun AppUpdateSection(
                                         color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -245,21 +256,38 @@ fun AppUpdateSection(
                             OutlinedButton(
                                 onClick = { showChangelogModal = true },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Notes, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ver Changelog", fontSize = 12.sp)
+                                Text(
+                                    text = "Ver Changelog",
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             Button(
                                 onClick = { onDownloadAndInstall(info) },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Atualizar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Atualizar",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -323,9 +351,16 @@ fun AppUpdateSection(
 
                             TextButton(
                                 onClick = onCancelDownload,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Text("Cancelar", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                Text(
+                                    text = "Cancelar",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
@@ -341,8 +376,8 @@ fun AppUpdateSection(
         ) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF10B981).copy(alpha = 0.12f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
+                color = emeraldTint.copy(alpha = 0.12f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, emeraldTint.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -353,16 +388,16 @@ fun AppUpdateSection(
                         Icon(
                             imageVector = Icons.Default.Verified,
                             contentDescription = null,
-                            tint = Color(0xFF10B981),
+                            tint = emeraldTint,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Pronto para Instalar",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF065F46)
+                                color = emeraldTitleTint
                             )
                             Text(
                                 text = "APK verificado com sucesso. Toque abaixo para prosseguir com a instalação do sistema.",
@@ -377,12 +412,23 @@ fun AppUpdateSection(
                     Button(
                         onClick = onInstallDownloadedApk,
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = emeraldButtonContainer,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Instalar Nova Versão Agora", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Instalar Nova Versão Agora",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -395,16 +441,18 @@ fun AppUpdateSection(
             onClick = onCheckForUpdates,
             enabled = updateStatus !is UpdateStatus.Checking && updateStatus !is UpdateStatus.Downloading,
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
         ) {
             if (updateStatus is UpdateStatus.Checking) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Verificando...", fontSize = 12.sp)
+                Text("Verificando...", fontSize = 12.sp, maxLines = 1, softWrap = false)
             } else {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Verificar Atualizações", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Verificar Atualizações", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
 
@@ -453,9 +501,10 @@ fun AppUpdateSection(
             Spacer(modifier = Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onRequestInstallPermission,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Ajustar", fontSize = 12.sp)
+                Text("Ajustar", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -465,11 +514,20 @@ fun AppUpdateSection(
         val info = updateStatus.releaseInfo
         AlertDialog(
             onDismissRequest = { showChangelogModal = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 24.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text(text = "Changelog ${info.tagName}")
+                    Text(
+                        text = "Changelog ${info.tagName}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             },
             text = {
@@ -488,8 +546,8 @@ fun AppUpdateSection(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "SHA-256: ${info.expectedSha256}",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -504,14 +562,18 @@ fun AppUpdateSection(
                     onClick = {
                         showChangelogModal = false
                         onDownloadAndInstall(info)
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Baixar e Atualizar")
+                    Text("Baixar e Atualizar", maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showChangelogModal = false }) {
-                    Text("Fechar")
+                TextButton(
+                    onClick = { showChangelogModal = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Fechar", maxLines = 1, softWrap = false)
                 }
             }
         )

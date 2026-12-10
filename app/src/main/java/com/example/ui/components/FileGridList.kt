@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -134,7 +135,8 @@ fun ArcboxFileGridList(
     onExtractIndividual: ((FileItem) -> Unit)? = null,
     onUninstallApp: ((String) -> Unit)? = null,
     onOpenAppSettings: ((String) -> Unit)? = null,
-    onDownloadCloudItem: ((FileItem) -> Unit)? = null
+    onDownloadCloudItem: ((FileItem) -> Unit)? = null,
+    isAppManagerOpen: Boolean = false
 ) {
     val folderCache = remember { mutableStateMapOf<String, List<FileItem>>() }
     // Persistent scroll position memory per folder path (index, offset)
@@ -154,6 +156,10 @@ fun ArcboxFileGridList(
     var showFabMenu by remember { mutableStateOf(false) }
     val isMultiSelecting = selectedItems.isNotEmpty()
 
+    LaunchedEffect(currentPath, isMultiSelecting, searchQuery) {
+        showFabMenu = false
+    }
+
     val fabRotation = animateFloatAsState(
         targetValue = if (isMultiSelecting || showFabMenu) 135f else 0f,
         animationSpec = spring(
@@ -167,6 +173,7 @@ fun ArcboxFileGridList(
 
     val onItemClicked: (FileItem) -> Unit = remember(
         isMultiSelecting,
+        isAppManagerOpen,
         onItemClick,
         onInspectApk,
         onOpenZip,
@@ -176,13 +183,21 @@ fun ArcboxFileGridList(
         onItemLongClick
     ) {
         { item: FileItem ->
-            if (isMultiSelecting) {
+            if (isMultiSelecting && !isAppManagerOpen) {
                 onItemLongClick(item)
             } else {
                 handleItemClick(item, onItemClick, onInspectApk, onOpenZip, onOpenCodeEditor, onOpenMedia, onOpenPdf)
             }
         }
     }
+    val onItemLongClicked: (FileItem) -> Unit = remember(isAppManagerOpen, onItemLongClick) {
+        { item: FileItem ->
+            if (!isAppManagerOpen) {
+                onItemLongClick(item)
+            }
+        }
+    }
+    val listBottomPadding = if (isAppManagerOpen) 16.dp else 88.dp
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (searchQuery.isNotBlank()) {
@@ -204,8 +219,8 @@ fun ArcboxFileGridList(
                         val searchGridState = rememberLazyGridState()
                         LazyVerticalGrid(
                             state = searchGridState,
-                            columns = GridCells.Fixed(3),
-                            contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, 88.dp),
+                            columns = GridCells.Adaptive(minSize = 104.dp),
+                            contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, listBottomPadding),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
@@ -224,7 +239,7 @@ fun ArcboxFileGridList(
                                     isSelected = selectedItemIds.contains(item.id),
                                     isSelectionMode = isMultiSelecting,
                                     onClick = onItemClicked,
-                                    onLongClick = onItemLongClick,
+                                    onLongClick = onItemLongClicked,
                                     onToggleFavorite = onToggleFavorite,
                                     tempZipSourcePath = tempZipSourcePath,
                                     onExtractIndividual = onExtractIndividual,
@@ -237,7 +252,7 @@ fun ArcboxFileGridList(
                         val searchListState = rememberLazyListState()
                         LazyColumn(
                             state = searchListState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = listBottomPadding),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .fastScrollbar(searchListState)
@@ -254,7 +269,7 @@ fun ArcboxFileGridList(
                                     isSelected = selectedItemIds.contains(item.id),
                                     isSelectionMode = isMultiSelecting,
                                     onClick = onItemClicked,
-                                    onLongClick = onItemLongClick,
+                                    onLongClick = onItemLongClicked,
                                     onToggleFavorite = onToggleFavorite,
                                     onRename = onRenameItem,
                                     onShareItem = onShareItem,
@@ -289,7 +304,10 @@ fun ArcboxFileGridList(
                 }
 
                 if (currentFolderFiles.isEmpty()) {
-                    EmptyFolderState(onCreateFolder = onCreateFolder)
+                    EmptyFolderState(
+                        onCreateFolder = onCreateFolder,
+                        isAppManagerOpen = isAppManagerOpen
+                    )
                 } else {
                     Crossfade(
                         targetState = viewMode,
@@ -318,8 +336,8 @@ fun ArcboxFileGridList(
                             CompositionLocalProvider(LocalScrollActive provides folderGridState.isScrollInProgress) {
                                 LazyVerticalGrid(
                                     state = folderGridState,
-                                    columns = GridCells.Fixed(3),
-                                    contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, 88.dp),
+                                    columns = GridCells.Adaptive(minSize = 104.dp),
+                                    contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, listBottomPadding),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier
@@ -338,7 +356,7 @@ fun ArcboxFileGridList(
                                             isSelected = selectedItemIds.contains(item.id),
                                             isSelectionMode = isMultiSelecting,
                                             onClick = onItemClicked,
-                                            onLongClick = onItemLongClick,
+                                            onLongClick = onItemLongClicked,
                                             onToggleFavorite = onToggleFavorite,
                                             tempZipSourcePath = tempZipSourcePath,
                                             onExtractIndividual = onExtractIndividual,
@@ -370,7 +388,7 @@ fun ArcboxFileGridList(
                             CompositionLocalProvider(LocalScrollActive provides folderListState.isScrollInProgress) {
                                 LazyColumn(
                                     state = folderListState,
-                                    contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                                    contentPadding = PaddingValues(top = 4.dp, bottom = listBottomPadding),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .fastScrollbar(folderListState)
@@ -387,7 +405,7 @@ fun ArcboxFileGridList(
                                             isSelected = selectedItemIds.contains(item.id),
                                             isSelectionMode = isMultiSelecting,
                                             onClick = onItemClicked,
-                                            onLongClick = onItemLongClick,
+                                            onLongClick = onItemLongClicked,
                                             onToggleFavorite = onToggleFavorite,
                                             onRename = onRenameItem,
                                             onShareItem = onShareItem,
@@ -405,6 +423,18 @@ fun ArcboxFileGridList(
                 }
             }
         }
+
+        if (!isAppManagerOpen) {
+            if (showFabMenu && !isMultiSelecting) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null
+                        ) { showFabMenu = false }
+                )
+            }
 
         // Unified Circular FAB & Morphing Selection Options Bar
         Column(
@@ -533,7 +563,7 @@ fun ArcboxFileGridList(
 
             // Animações sincronizadas para o botão Cancelar X (emerge de trás do botão Colar)
             val cancelOffsetX by animateDpAsState(
-                targetValue = if (showClipboardActions) (-122).dp else (-68).dp,
+                targetValue = if (showClipboardActions) (-128).dp else (-68).dp,
                 animationSpec = if (showClipboardActions) {
                     spring(
                         dampingRatio = 0.85f,
@@ -611,7 +641,7 @@ fun ArcboxFileGridList(
                                 1.dp,
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             ),
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -623,7 +653,7 @@ fun ArcboxFileGridList(
                                     Icons.Default.Close,
                                     contentDescription = "Cancelar Colar",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -642,7 +672,7 @@ fun ArcboxFileGridList(
                                 alpha = pasteAlpha
                             }
                     ) {
-                        Box {
+                        Box(modifier = Modifier.padding(top = 4.dp, end = 4.dp)) {
                             Surface(
                                 onClick = onPasteClipboard,
                                 enabled = showClipboardActions,
@@ -653,7 +683,7 @@ fun ArcboxFileGridList(
                                     1.5.dp,
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                                 ),
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -672,9 +702,7 @@ fun ArcboxFileGridList(
 
                             // Badge com contador de itens copiados/recortados
                             Badge(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 4.dp, y = (-4).dp),
+                                modifier = Modifier.align(Alignment.TopEnd),
                                 containerColor = primaryColor,
                                 contentColor = onPrimaryColor
                             ) {
@@ -694,7 +722,7 @@ fun ArcboxFileGridList(
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(28.dp),
                         color = if (isMultiSelecting) toolbarSolidBgColor else Color.Transparent,
                         shadowElevation = if (isMultiSelecting) 6.dp else 0.dp,
                         border = fabBorder
@@ -731,37 +759,37 @@ fun ArcboxFileGridList(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .horizontalScroll(rememberScrollState())
-                                        .padding(start = 12.dp, end = 4.dp)
+                                        .padding(start = 8.dp, end = 4.dp)
                                 ) {
                                     // 1. Renomear
                                     IconButton(
                                         onClick = { if (selectedItems.isNotEmpty()) onRenameItem(selectedItems.first()) },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         Icon(Icons.Default.Edit, contentDescription = "Renomear", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 2. Copiar
-                                    IconButton(onClick = onCopySelected, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onCopySelected, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 3. Recortar
-                                    IconButton(onClick = onCutSelected, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onCutSelected, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.ContentCut, contentDescription = "Recortar", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 4. Compactar
-                                    IconButton(onClick = onCompressSelectedToZip, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onCompressSelectedToZip, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.FolderZip, contentDescription = "Compactar", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 5. Compartilhar
-                                    IconButton(onClick = onShareSelected, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onShareSelected, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.Share, contentDescription = "Compartilhar", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 6. Multi seleção (Selecionar Tudo)
-                                    IconButton(onClick = onSelectAll, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onSelectAll, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.SelectAll, contentDescription = "Multi seleção", tint = actionTint, modifier = Modifier.size(20.dp))
                                     }
                                     // 7. Excluir
-                                    IconButton(onClick = onDeleteSelectedToTrash, modifier = Modifier.size(36.dp)) {
+                                    IconButton(onClick = onDeleteSelectedToTrash, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = Color.White, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -803,6 +831,7 @@ fun ArcboxFileGridList(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -942,7 +971,7 @@ fun FileGridCard(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(start = 6.dp, end = 6.dp, top = 22.dp, bottom = 6.dp)
                 ) {
                     val isFolder = item.fileType == FileType.FOLDER
                     val hasCustomThumbnail = showThumbnails && (item.fileType == FileType.IMAGE || item.fileType == FileType.VIDEO || item.fileType == FileType.APK)
@@ -963,7 +992,7 @@ fun FileGridCard(
                         border = folderBadgeBorder,
                         shadowElevation = 0.dp,
                         modifier = Modifier
-                            .size(if (hasCustomThumbnail) 48.dp else 44.dp)
+                            .size(if (hasCustomThumbnail) 44.dp else 42.dp)
                             .then(
                                 if (badgeBrush != null) Modifier.background(badgeBrush, GridBadgeShape) else Modifier
                             )
@@ -1002,7 +1031,10 @@ fun FileGridCard(
                         text = formattedSubtext,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -1028,8 +1060,8 @@ fun FileGridCard(
                 IconButton(
                     onClick = { onExtractIndividual(item) },
                     modifier = Modifier
-                        .padding(4.dp)
-                        .size(28.dp)
+                        .padding(2.dp)
+                        .size(32.dp)
                         .align(Alignment.TopEnd)
                 ) {
                     Icon(
@@ -1044,14 +1076,14 @@ fun FileGridCard(
                     onClick = { item.packageName?.let { onUninstallApp?.invoke(it) } },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(24.dp)
+                        .padding(2.dp)
+                        .size(32.dp)
                 ) {
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Excluir Aplicativo",
                         tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             } else if (item.appCategory != "USER" && item.appCategory != "SYSTEM") {
@@ -1065,25 +1097,25 @@ fun FileGridCard(
                     if (item.path.startsWith("/cloud/") && onDownloadCloudItem != null) {
                         IconButton(
                             onClick = { onDownloadCloudItem(item) },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(30.dp)
                         ) {
                             Icon(
                                 Icons.Default.Download,
                                 contentDescription = "Baixar da Nuvem",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
                     IconButton(
                         onClick = { onToggleFavorite(item) },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Icon(
                             if (item.isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
                             contentDescription = "Favorito",
                             tint = if (item.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -1223,6 +1255,8 @@ fun FileListItem(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = badgeBg,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1377,7 +1411,9 @@ fun EmptySearchState(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(32.dp)
+            .widthIn(max = 420.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1399,7 +1435,8 @@ fun EmptySearchState(
         Text(
             text = "Nenhum arquivo encontrado",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -1410,22 +1447,30 @@ fun EmptySearchState(
         )
         Spacer(modifier = Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onClearSearch) {
-                Text("Limpar Pesquisa")
+            OutlinedButton(
+                onClick = onClearSearch,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Limpar Pesquisa", maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
 @Composable
-fun EmptyFolderState(onCreateFolder: () -> Unit) {
+fun EmptyFolderState(
+    onCreateFolder: () -> Unit,
+    isAppManagerOpen: Boolean = false
+) {
     val badgeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
     val iconTint = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(32.dp)
+            .widthIn(max = 420.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1437,7 +1482,7 @@ fun EmptyFolderState(onCreateFolder: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Outlined.FolderOpen,
+                if (isAppManagerOpen) Icons.Default.Apps else Icons.Outlined.FolderOpen,
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
                 tint = iconTint
@@ -1445,24 +1490,33 @@ fun EmptyFolderState(onCreateFolder: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Esta pasta está vazia",
+            text = if (isAppManagerOpen) "Nenhum aplicativo encontrado" else "Esta pasta está vazia",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Adicione arquivos ou crie uma nova pasta para começar.",
+            text = if (isAppManagerOpen) {
+                "Não há aplicativos para exibir nesta categoria."
+            } else {
+                "Adicione arquivos ou crie uma nova pasta para começar."
+            },
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(
-            onClick = onCreateFolder,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Criar Pasta")
+        if (!isAppManagerOpen) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onCreateFolder,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Criar Pasta", maxLines = 1, softWrap = false)
+            }
         }
     }
 }

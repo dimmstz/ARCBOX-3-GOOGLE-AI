@@ -62,7 +62,7 @@ fun ArcboxBreadcrumbHeader(
         IconButton(
             onClick = onNavigateUp,
             enabled = canGoUp,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -102,7 +102,8 @@ fun ArcboxBreadcrumbHeader(
                             if (isLast) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                             else if (isDark) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
                         ),
-                        shadowElevation = if (isLast && !isDark) 1.dp else 0.dp
+                        shadowElevation = if (isLast && !isDark) 1.dp else 0.dp,
+                        modifier = Modifier.heightIn(min = 36.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -124,7 +125,9 @@ fun ArcboxBreadcrumbHeader(
                                 color = if (isLast) lastContentColor else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 180.dp)
                             )
                         }
                     }
@@ -158,7 +161,9 @@ fun ArcboxBreadcrumbHeader(
                     fontWeight = FontWeight.Bold,
                     color = badgeContent,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

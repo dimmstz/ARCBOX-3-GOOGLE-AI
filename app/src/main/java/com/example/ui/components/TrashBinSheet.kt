@@ -12,8 +12,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,7 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,19 +64,33 @@ fun ArcboxTrashBinModal(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedItems by remember { mutableStateOf(setOf<TrashEntity>()) }
+    var selectedItemIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
+    val selectedIdSet = remember(selectedItemIds) { selectedItemIds.toSet() }
+    val selectedItems = remember(trashItems, selectedIdSet) {
+        trashItems.filter { it.id in selectedIdSet }.toSet()
+    }
     val isMultiSelecting = selectedItems.isNotEmpty()
-    var isGridView by remember { mutableStateOf(false) }
+    var isGridView by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(trashItems) {
+        val validIds = trashItems.mapTo(HashSet()) { it.id }
+        if (selectedItemIds.any { it !in validIds }) {
+            selectedItemIds = selectedItemIds.filter { it in validIds }
+        }
+    }
 
     val trashGridState = rememberLazyGridState()
     val trashListState = rememberLazyListState()
 
-    var itemToDelete by remember { mutableStateOf<TrashEntity?>(null) }
-    var showConfirmDeleteSelected by remember { mutableStateOf(false) }
-    var showConfirmEmptyTrash by remember { mutableStateOf(false) }
+    var itemToDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val itemToDelete = remember(trashItems, itemToDeleteId) {
+        itemToDeleteId?.let { targetId -> trashItems.find { it.id == targetId } }
+    }
+    var showConfirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
+    var showConfirmEmptyTrash by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = isMultiSelecting) {
-        selectedItems = emptySet()
+        selectedItemIds = emptyList()
     }
 
     Dialog(
@@ -97,36 +116,51 @@ fun ArcboxTrashBinModal(
                                 Text(
                                     text = "${selectedItems.size} selecionados",
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             } else {
                                 Text(
                                     text = "Lixeira Arcbox",
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${trashItems.size} itens • Limpeza automática em 30 dias",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     },
                     navigationIcon = {
                         if (isMultiSelecting) {
-                            IconButton(onClick = { selectedItems = emptySet() }) {
+                            IconButton(
+                                onClick = { selectedItemIds = emptyList() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(Icons.Default.Close, contentDescription = "Limpar seleção")
                             }
                         } else {
-                            IconButton(onClick = onClose) {
+                            IconButton(
+                                onClick = onClose,
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                             }
                         }
                     },
                     actions = {
                         // Toggle between List and Grid/Miniaturas
-                        IconButton(onClick = { isGridView = !isGridView }) {
+                        IconButton(
+                            onClick = { isGridView = !isGridView },
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(
                                 imageVector = if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                                 contentDescription = if (isGridView) "Visualizar em lista" else "Visualizar em miniaturas",
@@ -135,32 +169,41 @@ fun ArcboxTrashBinModal(
                         }
 
                         if (isMultiSelecting) {
-                            IconButton(onClick = {
-                                onRestoreSelected(selectedItems)
-                                selectedItems = emptySet()
-                            }) {
+                            IconButton(
+                                onClick = {
+                                    onRestoreSelected(selectedItems)
+                                    selectedItemIds = emptyList()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.Restore,
                                     contentDescription = "Restaurar selecionados",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(onClick = {
-                                showConfirmDeleteSelected = true
-                            }) {
+                            IconButton(
+                                onClick = {
+                                    showConfirmDeleteSelected = true
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.DeleteForever,
                                     contentDescription = "Excluir permanentemente selecionados",
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
-                            IconButton(onClick = {
-                                if (selectedItems.size == trashItems.size) {
-                                    selectedItems = emptySet()
-                                } else {
-                                    selectedItems = trashItems.toSet()
-                                }
-                            }) {
+                            IconButton(
+                                onClick = {
+                                    selectedItemIds = if (selectedItems.size == trashItems.size) {
+                                        emptyList()
+                                    } else {
+                                        trashItems.map { it.id }
+                                    }
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.SelectAll,
                                     contentDescription = "Selecionar todos"
@@ -168,11 +211,16 @@ fun ArcboxTrashBinModal(
                             }
                         } else {
                             if (trashItems.isNotEmpty()) {
-                                TextButton(onClick = { showConfirmEmptyTrash = true }) {
+                                TextButton(
+                                    onClick = { showConfirmEmptyTrash = true },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
                                     Text(
                                         text = "Esvaziar",
                                         color = MaterialTheme.colorScheme.error,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -189,13 +237,17 @@ fun ArcboxTrashBinModal(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .testTag("trash_empty_state"),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(32.dp)
+                            modifier = Modifier
+                                .widthIn(max = 420.dp)
+                                .padding(32.dp)
                         ) {
                             ModernEmptyTrashHero(
                                 size = 110.dp
@@ -205,15 +257,16 @@ fun ArcboxTrashBinModal(
                                 text = "A Lixeira está vazia",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Os arquivos excluídos permanecerão aqui por 30 dias antes de serem permanentemente removidos.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 24.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                textAlign = TextAlign.Center,
                                 lineHeight = 20.sp
                             )
                         }
@@ -261,13 +314,13 @@ fun ArcboxTrashBinModal(
                                 .combinedClickable(
                                     onClick = {
                                         if (isMultiSelecting) {
-                                            selectedItems = if (isSelected) selectedItems - item else selectedItems + item
+                                            selectedItemIds = if (isSelected) selectedItemIds - item.id else selectedItemIds + item.id
                                         } else {
-                                            selectedItems = setOf(item)
+                                            selectedItemIds = listOf(item.id)
                                         }
                                     },
                                     onLongClick = {
-                                        selectedItems = if (isSelected) selectedItems - item else selectedItems + item
+                                        selectedItemIds = if (isSelected) selectedItemIds - item.id else selectedItemIds + item.id
                                     }
                                 )
                         ) {
@@ -320,8 +373,11 @@ fun ArcboxTrashBinModal(
                                                 Text(
                                                     text = formatFileSize(item.size),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = Color.White.copy(alpha = 0.8f),
-                                                    fontSize = 10.sp
+                                                    color = Color.White.copy(alpha = 0.85f),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -386,7 +442,10 @@ fun ArcboxTrashBinModal(
                                                 text = formatFileSize(item.size),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontSize = 10.sp
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -450,18 +509,18 @@ fun ArcboxTrashBinModal(
                                     .combinedClickable(
                                         onClick = {
                                             if (isMultiSelecting) {
-                                                selectedItems = if (isSelected) {
-                                                    selectedItems - item
+                                                selectedItemIds = if (isSelected) {
+                                                    selectedItemIds - item.id
                                                 } else {
-                                                    selectedItems + item
+                                                    selectedItemIds + item.id
                                                 }
                                             }
                                         },
                                         onLongClick = {
-                                            selectedItems = if (isSelected) {
-                                                selectedItems - item
+                                            selectedItemIds = if (isSelected) {
+                                                selectedItemIds - item.id
                                             } else {
-                                                selectedItems + item
+                                                selectedItemIds + item.id
                                             }
                                         }
                                     )
@@ -549,20 +608,28 @@ fun ArcboxTrashBinModal(
                                             text = "Excluído: ${formatTimestamp(item.deletedTimestamp)} • ${formatFileSize(item.size)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 11.sp
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
                                     if (!isMultiSelecting) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = { onRestoreItem(item) }) {
+                                            IconButton(
+                                                onClick = { onRestoreItem(item) },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
                                                 Icon(
                                                     Icons.Default.Restore,
                                                     contentDescription = "Restaurar",
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
-                                            IconButton(onClick = { itemToDelete = item }) {
+                                            IconButton(
+                                                onClick = { itemToDeleteId = item.id },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
                                                 Icon(
                                                     Icons.Default.DeleteForever,
                                                     contentDescription = "Excluir Definitivamente",
@@ -584,25 +651,32 @@ fun ArcboxTrashBinModal(
     // Confirmation dialogs for deletion
     itemToDelete?.let { item ->
         AlertDialog(
-            onDismissRequest = { itemToDelete = null },
+            onDismissRequest = { itemToDeleteId = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 24.dp),
             title = { Text("Excluir permanentemente?") },
             text = { Text("O item \"${item.displayName}\" será excluído permanentemente da Lixeira. Esta ação não poderá ser desfeita.") },
             confirmButton = {
                 Button(
                     onClick = {
                         onDeletePermanently(item)
-                        itemToDelete = null
+                        itemToDeleteId = null
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Excluir", fontWeight = FontWeight.Bold)
+                    Text("Excluir", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { itemToDelete = null }) {
-                    Text("Cancelar")
+                TextButton(
+                    onClick = { itemToDeleteId = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancelar", maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -612,24 +686,31 @@ fun ArcboxTrashBinModal(
         AlertDialog(
             onDismissRequest = { showConfirmDeleteSelected = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 24.dp),
             title = { Text("Excluir permanentemente?") },
             text = { Text("Deseja excluir permanentemente os ${selectedItems.size} itens selecionados? Esta ação não poderá ser desfeita.") },
             confirmButton = {
                 Button(
                     onClick = {
                         onDeleteSelected(selectedItems)
-                        selectedItems = emptySet()
+                        selectedItemIds = emptyList()
                         showConfirmDeleteSelected = false
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Excluir", fontWeight = FontWeight.Bold)
+                    Text("Excluir", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmDeleteSelected = false }) {
-                    Text("Cancelar")
+                TextButton(
+                    onClick = { showConfirmDeleteSelected = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancelar", maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -639,7 +720,10 @@ fun ArcboxTrashBinModal(
         AlertDialog(
             onDismissRequest = { showConfirmEmptyTrash = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 24.dp),
             title = { Text("Esvaziar Lixeira?") },
             text = { Text("Todos os ${trashItems.size} itens da Lixeira serão excluídos permanentemente. Esta ação não poderá ser desfeita.") },
             confirmButton = {
@@ -648,14 +732,18 @@ fun ArcboxTrashBinModal(
                         onEmptyTrash()
                         showConfirmEmptyTrash = false
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Esvaziar Lixeira", fontWeight = FontWeight.Bold)
+                    Text("Esvaziar Lixeira", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmEmptyTrash = false }) {
-                    Text("Cancelar")
+                TextButton(
+                    onClick = { showConfirmEmptyTrash = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancelar", maxLines = 1, softWrap = false)
                 }
             }
         )

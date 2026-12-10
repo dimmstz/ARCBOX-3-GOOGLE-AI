@@ -11,11 +11,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,8 +27,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -50,12 +58,17 @@ fun ArcboxPdfViewerModal(
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
+    var retryTrigger by remember { mutableIntStateOf(0) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
 
     val listState = rememberLazyListState()
 
-    LaunchedEffect(fileItem.path) {
+    LaunchedEffect(fileItem.path, retryTrigger) {
         isLoading = true
         errorMessage = null
+        scale = 1f
+        offsetX = 0f
+        offsetY = 0f
         withContext(Dispatchers.IO) {
             val repository = com.example.data.repository.FileRepository(context)
             if (fileItem.path.startsWith("/cloud/")) {
@@ -159,26 +172,35 @@ fun ArcboxPdfViewerModal(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (pageCount > 0) {
                                 Text(
                                     text = "Página ${firstVisibleItemIndex + 1} de $pageCount",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontSize = 12.sp
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onClose) {
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(Icons.Default.Close, contentDescription = "Fechar", tint = Color.White)
                         }
                     },
                     actions = {
                         if (onOpenWithThirdParty != null) {
-                            IconButton(onClick = { onOpenWithThirdParty(fileItem) }) {
+                            IconButton(
+                                onClick = { onOpenWithThirdParty(fileItem) },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(Icons.Default.OpenInNew, contentDescription = "Abrir em aplicativo externo", tint = Color.White)
                             }
                         }
@@ -209,7 +231,11 @@ fun ArcboxPdfViewerModal(
                         errorMessage != null -> {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(24.dp)
+                                modifier = Modifier
+                                    .widthIn(max = 460.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(24.dp)
+                                    .testTag("pdf_error_state")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PictureAsPdf,
@@ -222,23 +248,40 @@ fun ArcboxPdfViewerModal(
                                     text = errorMessage ?: "Erro ao ler PDF",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    fontSize = 16.sp,
+                                    textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Você pode tentar abrir este arquivo em um leitor de PDF externo.",
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontSize = 13.sp
+                                    text = "Você pode tentar carregar novamente ou abrir este arquivo em um leitor de PDF externo.",
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
-                                if (onOpenWithThirdParty != null) {
-                                    Button(
-                                        onClick = { onOpenWithThirdParty(fileItem) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { retryTrigger++ },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                                     ) {
-                                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Abrir em app externo")
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Tentar novamente", maxLines = 1, softWrap = false)
+                                    }
+                                    if (onOpenWithThirdParty != null) {
+                                        Button(
+                                            onClick = { onOpenWithThirdParty(fileItem) },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                                        ) {
+                                            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("App externo", maxLines = 1, softWrap = false)
+                                        }
                                     }
                                 }
                             }
@@ -247,6 +290,7 @@ fun ArcboxPdfViewerModal(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .onSizeChanged { viewportSize = it }
                                     .pointerInput(Unit) {
                                         detectTransformGestures { _, pan, zoom, _ ->
                                             scale = (scale * zoom).coerceIn(1f, 4f)
@@ -254,8 +298,10 @@ fun ArcboxPdfViewerModal(
                                                 offsetX = 0f
                                                 offsetY = 0f
                                             } else {
-                                                offsetX += pan.x
-                                                offsetY += pan.y
+                                                val maxPanX = ((viewportSize.width * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                                                val maxPanY = ((viewportSize.height * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                                                offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                                offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
                                             }
                                         }
                                     }
@@ -329,12 +375,15 @@ fun ArcboxPdfViewerModal(
                                 fontSize = 13.sp
                             )
                             if (scale > 1f) {
-                                TextButton(onClick = {
-                                    scale = 1f
-                                    offsetX = 0f
-                                    offsetY = 0f
-                                }) {
-                                    Text("Resetar Zoom", color = Color(0xFF38BDF8))
+                                TextButton(
+                                    onClick = {
+                                        scale = 1f
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Resetar Zoom", color = Color(0xFF38BDF8), maxLines = 1, softWrap = false)
                                 }
                             }
                         }

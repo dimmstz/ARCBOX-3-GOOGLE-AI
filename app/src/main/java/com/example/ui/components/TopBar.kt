@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -63,7 +64,8 @@ fun ArcboxTopBar(
     trashCount: Int = 0,
     isGlobalSearch: Boolean = false,
     onToggleGlobalSearch: () -> Unit = {},
-    searchHistory: List<String> = emptyList()
+    searchHistory: List<String> = emptyList(),
+    isAppManagerOpen: Boolean = false
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -129,7 +131,7 @@ fun ArcboxTopBar(
                 ) {
                     IconButton(
                         onClick = onOpenDrawer,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu Lateral", modifier = Modifier.size(22.dp))
                     }
@@ -193,7 +195,13 @@ fun ArcboxTopBar(
                                 text = {
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(volume.name, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                volume.name,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
                                             if (isCloud) {
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
@@ -202,10 +210,12 @@ fun ArcboxTopBar(
                                                 ) {
                                                     Text(
                                                         "NUVEM",
-                                                        fontSize = 8.sp,
+                                                        fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = cloudColor,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                                     )
                                                 }
                                             }
@@ -214,7 +224,9 @@ fun ArcboxTopBar(
                                             Text(
                                                 "${formatFileSize(volume.usedBytes)} / ${formatFileSize(volume.totalBytes)}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -265,14 +277,14 @@ fun ArcboxTopBar(
                 ) {
                     IconButton(
                         onClick = { isSearchActive = true },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Default.Search, contentDescription = "Buscar", modifier = Modifier.size(20.dp))
                     }
 
                     IconButton(
                         onClick = onToggleViewMode,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             if (viewMode == ViewMode.GRID) Icons.Default.ViewList else Icons.Default.GridView,
@@ -284,7 +296,7 @@ fun ArcboxTopBar(
                     Box {
                         IconButton(
                             onClick = { showSortDropdown = true },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Ordenar", modifier = Modifier.size(20.dp))
                         }
@@ -326,118 +338,132 @@ fun ArcboxTopBar(
         }
 
         // Filter Chips Row
-        if (isSearchActive || searchQuery.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val quickExts = listOf(".pdf", ".jpg", ".mp4", ".mp3", ".apk", ".zip", ".doc", ".txt")
-                items(quickExts) { ext ->
-                    val isSelected = searchQuery.equals(ext, ignoreCase = true) || searchQuery.equals(ext.removePrefix("."), ignoreCase = true)
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            if (isSelected) onSearchQueryChange("") else onSearchQueryChange(ext.removePrefix("."))
-                        },
-                        label = { Text(ext) }
-                    )
-                }
+        if (!isAppManagerOpen) {
+            if (isSearchActive || searchQuery.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val quickExts = listOf(".pdf", ".jpg", ".mp4", ".mp3", ".apk", ".zip", ".doc", ".txt")
+                    items(quickExts) { ext ->
+                        val isSelected = searchQuery.equals(ext, ignoreCase = true) || searchQuery.equals(ext.removePrefix("."), ignoreCase = true)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                if (isSelected) onSearchQueryChange("") else onSearchQueryChange(ext.removePrefix("."))
+                            },
+                            label = { Text(ext, maxLines = 1, softWrap = false) }
+                        )
+                    }
 
-                if (searchHistory.isNotEmpty()) {
-                    items(searchHistory) { historyItem ->
-                        val isHistSelected = searchQuery.equals(historyItem, ignoreCase = true)
-                        AssistChip(
-                            onClick = { onSearchQueryChange(historyItem) },
-                            label = { Text(historyItem) },
+                    if (searchHistory.isNotEmpty()) {
+                        items(searchHistory) { historyItem ->
+                            val isHistSelected = searchQuery.equals(historyItem, ignoreCase = true)
+                            AssistChip(
+                                onClick = { onSearchQueryChange(historyItem) },
+                                label = {
+                                    Text(
+                                        historyItem,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 160.dp)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(14.dp))
+                                }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Category Filter Chips Row
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item {
+                        val isAllSelected = filterCategory == null
+                        FilterChip(
+                            selected = isAllSelected,
+                            onClick = { onFilterCategorySelected(null) },
+                            label = {
+                                Text(
+                                    text = "Todos",
+                                    fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isAllSelected,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 1.2.dp
+                            ),
                             leadingIcon = {
-                                Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(14.dp))
+                                if (isAllSelected) {
+                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
                             }
                         )
                     }
-                }
-            }
-        } else {
-            // Category Filter Chips Row
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                item {
-                    val isAllSelected = filterCategory == null
-                    FilterChip(
-                        selected = isAllSelected,
-                        onClick = { onFilterCategorySelected(null) },
-                        label = {
-                            Text(
-                                text = "Todos",
-                                fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.primary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isAllSelected,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 1.2.dp
-                        ),
-                        leadingIcon = {
-                            if (isAllSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    )
-                }
-                items(FileType.values().filterNot { it == FileType.FOLDER || it == FileType.TEMP_RESIDUAL }) { cat ->
-                    val isSelected = filterCategory == cat
-                    val catColor = cat.getCategoryColor()
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onFilterCategorySelected(if (filterCategory == cat) null else cat) },
-                        label = {
-                            Text(
-                                text = when (cat) {
-                                    FileType.IMAGE -> "Imagens"
-                                    FileType.VIDEO -> "Vídeos"
-                                    FileType.AUDIO -> "Áudios"
-                                    FileType.DOCUMENT -> "Docs"
-                                    FileType.APK -> "APK"
-                                    FileType.ARCHIVE -> "ZIPs"
-                                    FileType.CODE -> "Código"
-                                    else -> "Outros"
-                                },
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = catColor.copy(alpha = 0.16f),
-                            selectedLabelColor = catColor,
-                            selectedLeadingIconColor = catColor
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
+                    items(FileType.values().filterNot { it == FileType.FOLDER || it == FileType.TEMP_RESIDUAL }) { cat ->
+                        val isSelected = filterCategory == cat
+                        val catColor = cat.getCategoryColor()
+                        FilterChip(
                             selected = isSelected,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                            selectedBorderColor = catColor.copy(alpha = 0.85f),
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 1.2.dp
-                        ),
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(11.dp)
-                                    .clip(CircleShape)
-                                    .background(getVibrantHorizontalGradient(catColor))
-                            )
-                        }
-                    )
+                            onClick = { onFilterCategorySelected(if (filterCategory == cat) null else cat) },
+                            label = {
+                                Text(
+                                    text = when (cat) {
+                                        FileType.IMAGE -> "Imagens"
+                                        FileType.VIDEO -> "Vídeos"
+                                        FileType.AUDIO -> "Áudios"
+                                        FileType.DOCUMENT -> "Docs"
+                                        FileType.APK -> "APK"
+                                        FileType.ARCHIVE -> "ZIPs"
+                                        FileType.CODE -> "Código"
+                                        else -> "Outros"
+                                    },
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = catColor.copy(alpha = 0.16f),
+                                selectedLabelColor = catColor,
+                                selectedLeadingIconColor = catColor
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                selectedBorderColor = catColor.copy(alpha = 0.85f),
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 1.2.dp
+                            ),
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(getVibrantHorizontalGradient(catColor))
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -480,7 +506,7 @@ fun StorageVolumeChip(
         color = containerColor,
         border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
         tonalElevation = if (isSelected) 2.dp else 0.dp,
-        modifier = modifier
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -519,7 +545,10 @@ fun StorageVolumeChip(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 120.dp)
                     )
                 }
 
@@ -528,7 +557,9 @@ fun StorageVolumeChip(
                     Text(
                         text = "${formatFileSize(volume.usedBytes)} / ${formatFileSize(volume.totalBytes)}",
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(3.dp))

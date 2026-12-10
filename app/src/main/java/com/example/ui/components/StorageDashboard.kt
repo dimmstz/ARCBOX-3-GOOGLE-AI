@@ -10,12 +10,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Android
@@ -47,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,8 +91,8 @@ fun ArcboxStorageDashboardModal(
     onDeleteFiles: (List<FileItem>) -> Unit = {},
     onClose: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var selectedDetailCategory by remember { mutableStateOf<FileType?>(null) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedDetailCategory by rememberSaveable { mutableStateOf<FileType?>(null) }
     var categoryDetailInfo by remember { mutableStateOf<CategoryDetailInfo?>(null) }
     var isFetchingDetail by remember { mutableStateOf(false) }
     var showVolumeDropdown by remember { mutableStateOf(false) }
@@ -169,7 +174,13 @@ fun ArcboxStorageDashboardModal(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.PieChart, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Visão Geral", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Visão Geral",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         )
@@ -180,7 +191,13 @@ fun ArcboxStorageDashboardModal(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(painter = painterResource(R.drawable.ic_broom), contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Limpeza", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Limpeza",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         )
@@ -205,11 +222,11 @@ fun ArcboxStorageDashboardModal(
                                         shape = RoundedCornerShape(12.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                                        modifier = Modifier.height(34.dp)
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                         ) {
                                             if (activeVolume?.typeKey == "CLOUD") {
                                                 CloudBrandIconByName(
@@ -236,7 +253,9 @@ fun ArcboxStorageDashboardModal(
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 180.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Icon(
@@ -251,7 +270,7 @@ fun ArcboxStorageDashboardModal(
                                     DropdownMenu(
                                         expanded = showVolumeDropdown,
                                         onDismissRequest = { showVolumeDropdown = false },
-                                        modifier = Modifier.widthIn(min = 300.dp, max = 360.dp)
+                                        modifier = Modifier.widthIn(min = 260.dp, max = 340.dp)
                                     ) {
                                         Text(
                                             text = "Selecionar Unidade de Armazenamento",
@@ -291,7 +310,7 @@ fun ArcboxStorageDashboardModal(
                                                                     Text(
                                                                         text = "Ativa",
                                                                         style = MaterialTheme.typography.labelSmall,
-                                                                        fontSize = 9.sp,
+                                                                        fontSize = 11.sp,
                                                                         color = MaterialTheme.colorScheme.primary,
                                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                                         fontWeight = FontWeight.Bold,
@@ -360,8 +379,14 @@ fun ArcboxStorageDashboardModal(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 760.dp)
+                        ) {
                         when (selectedTab) {
                             0 -> StorageCategoriesView(
                                 stats = stats,
@@ -380,6 +405,7 @@ fun ArcboxStorageDashboardModal(
                                 onNavigateToFolder = onNavigateToFolder,
                                 onDeleteFiles = onDeleteFiles
                             )
+                        }
                         }
                     }
                 } else {
@@ -506,11 +532,19 @@ fun StorageCategoriesView(
                         onClick = onOpenCleaner,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(painter = painterResource(R.drawable.ic_broom), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Ir para Limpeza", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Ir para Limpeza",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -626,7 +660,7 @@ fun CleaningHubView(
     onNavigateToFolder: (String) -> Unit,
     onDeleteFiles: (List<FileItem>) -> Unit
 ) {
-    var subTab by remember { mutableIntStateOf(0) }
+    var subTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -636,6 +670,7 @@ fun CleaningHubView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -644,22 +679,46 @@ fun CleaningHubView(
                     selected = subTab == 0,
                     onClick = { subTab = 0 },
                     leadingIcon = { Icon(painter = painterResource(R.drawable.ic_broom), contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Rápida", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                    modifier = Modifier.weight(1f)
+                    label = {
+                        Text(
+                            "Rápida",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
                 FilterChip(
                     selected = subTab == 1,
                     onClick = { subTab = 1 },
                     leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Grandes (${largeFiles.size})", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                    modifier = Modifier.weight(1.15f)
+                    label = {
+                        Text(
+                            "Grandes (${largeFiles.size})",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
                 FilterChip(
                     selected = subTab == 2,
                     onClick = { subTab = 2 },
                     leadingIcon = { Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Duplicados (${duplicateGroups.size})", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                    modifier = Modifier.weight(1.25f)
+                    label = {
+                        Text(
+                            "Duplicados (${duplicateGroups.size})",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -682,12 +741,30 @@ fun LargeFilesView(
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<FileItem>()) }
 
+    LaunchedEffect(largeFiles) {
+        val validPaths = largeFiles.mapTo(HashSet()) { it.path }
+        val pruned = selectedFiles.filterTo(HashSet()) { it.path in validPaths }
+        if (pruned.size != selectedFiles.size) {
+            selectedFiles = pruned
+        }
+    }
+
     if (largeFiles.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painter = painterResource(R.drawable.ic_broom), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Ótimo! Nenhum arquivo excessivamente grande encontrado.")
+                Text(
+                    "Ótimo! Nenhum arquivo excessivamente grande encontrado.",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     } else {
@@ -697,46 +774,56 @@ fun LargeFilesView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(
                         verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.Start
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = "${selectedFiles.size} selecionados",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         TextButton(
                             onClick = { 
                                 selectedFiles = if (selectedFiles.size == largeFiles.size) emptySet() else largeFiles.toSet() 
                             },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(32.dp)
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
                                 text = if (selectedFiles.size == largeFiles.size) "Desmarcar Todos" else "Selecionar Todos",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     if (selectedFiles.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = {
                                 onDeleteFiles(selectedFiles.toList())
                                 selectedFiles = emptySet()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Limpar", fontWeight = FontWeight.Bold)
+                            Text("Limpar", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -779,8 +866,10 @@ fun LargeFilesView(
                             ) {
                                 Text(
                                     if (file.size > 500 * 1024 * 1024) "500M+" else "50M+",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     color = if (file.size > 500 * 1024 * 1024) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
@@ -819,13 +908,13 @@ fun LargeFilesView(
                                         val parent = file.path.substringBeforeLast('/')
                                         if (parent.isNotEmpty()) onNavigateToFolder(parent)
                                     },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.FolderOpen,
                                         contentDescription = "Abrir pasta",
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -858,11 +947,21 @@ fun DuplicateFilesView(
     }
 
     if (duplicateGroups.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painter = painterResource(R.drawable.ic_broom), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Seu armazenamento está limpo! Sem duplicatas.")
+                Text(
+                    "Seu armazenamento está limpo! Sem duplicatas.",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     } else {
@@ -872,47 +971,57 @@ fun DuplicateFilesView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(
                         verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.Start
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = "${selectedFiles.size} selecionados",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         TextButton(
                             onClick = { 
                                 val allFiles = duplicateGroups.flatMap { it.files }
                                 selectedFiles = if (selectedFiles.size == allFiles.size) emptySet() else allFiles.toSet() 
                             },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(32.dp)
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
                                 text = if (selectedFiles.size == duplicateGroups.flatMap { it.files }.size) "Desmarcar Todos" else "Selecionar Todos",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     if (selectedFiles.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = {
                                 onDeleteFiles(selectedFiles.toList())
                                 selectedFiles = emptySet()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Limpar", fontWeight = FontWeight.Bold)
+                            Text("Limpar", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -995,7 +1104,7 @@ fun DuplicateFilesView(
                                             val parent = f.path.substringBeforeLast('/')
                                             if (parent.isNotEmpty()) onNavigateToFolder(parent)
                                         },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             Icons.Default.FolderOpen,
@@ -1314,19 +1423,26 @@ fun CategoryFoldersDetailView(
         }
 
         if (detail.folders.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         if (isFolderCategory) Icons.Default.FolderOpen else Icons.Default.DeleteSweep,
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.surfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = if (isFolderCategory) "Nenhuma pasta vazia encontrada no armazenamento!" else "Nenhum arquivo encontrado nesta categoria.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -1468,13 +1584,13 @@ fun CategoryFoldersDetailView(
                                             }
                                             IconButton(
                                                 onClick = { onDeleteFiles(listOf(file)) },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(
                                                     Icons.Default.Delete,
                                                     contentDescription = "Excluir item",
                                                     tint = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
@@ -1506,7 +1622,8 @@ fun SmartCleanerTab(
     var selectedDupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedApkIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    var expandedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var expandedCategoriesList by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val expandedCategories = remember(expandedCategoriesList) { expandedCategoriesList.toSet() }
     var hasInitializedSelection by remember { mutableStateOf(false) }
 
     var isCleaningProgress by remember { mutableStateOf(false) }
@@ -1633,20 +1750,25 @@ fun SmartCleanerTab(
 
                         Button(
                             onClick = {
-                                if (selectedFilesToClean.isNotEmpty()) {
+                                if (selectedFilesToClean.isNotEmpty() && !isCleaningProgress) {
                                     isCleaningProgress = true
                                 }
                             },
                             enabled = selectedFilesToClean.isNotEmpty() && !isCleaningProgress,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "Limpar Agora (${formatFileSize(totalSelectedSize)})",
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1679,10 +1801,10 @@ fun SmartCleanerTab(
                     selectedIds = selectedTempIds,
                     isExpanded = "TEMP" in expandedCategories,
                     onToggleExpand = {
-                        expandedCategories = if ("TEMP" in expandedCategories) {
-                            expandedCategories - "TEMP"
+                        expandedCategoriesList = if ("TEMP" in expandedCategories) {
+                            expandedCategoriesList - "TEMP"
                         } else {
-                            expandedCategories + "TEMP"
+                            expandedCategoriesList + "TEMP"
                         }
                     },
                     onToggleItem = { id ->
@@ -1712,10 +1834,10 @@ fun SmartCleanerTab(
                     selectedIds = selectedFolderIds,
                     isExpanded = "FOLDERS" in expandedCategories,
                     onToggleExpand = {
-                        expandedCategories = if ("FOLDERS" in expandedCategories) {
-                            expandedCategories - "FOLDERS"
+                        expandedCategoriesList = if ("FOLDERS" in expandedCategories) {
+                            expandedCategoriesList - "FOLDERS"
                         } else {
-                            expandedCategories + "FOLDERS"
+                            expandedCategoriesList + "FOLDERS"
                         }
                     },
                     onToggleItem = { id ->
@@ -1745,10 +1867,10 @@ fun SmartCleanerTab(
                     selectedIds = selectedDupIds,
                     isExpanded = "DUPLICATES" in expandedCategories,
                     onToggleExpand = {
-                        expandedCategories = if ("DUPLICATES" in expandedCategories) {
-                            expandedCategories - "DUPLICATES"
+                        expandedCategoriesList = if ("DUPLICATES" in expandedCategories) {
+                            expandedCategoriesList - "DUPLICATES"
                         } else {
-                            expandedCategories + "DUPLICATES"
+                            expandedCategoriesList + "DUPLICATES"
                         }
                     },
                     onToggleItem = { id ->
@@ -1778,10 +1900,10 @@ fun SmartCleanerTab(
                     selectedIds = selectedApkIds,
                     isExpanded = "APKS" in expandedCategories,
                     onToggleExpand = {
-                        expandedCategories = if ("APKS" in expandedCategories) {
-                            expandedCategories - "APKS"
+                        expandedCategoriesList = if ("APKS" in expandedCategories) {
+                            expandedCategoriesList - "APKS"
                         } else {
-                            expandedCategories + "APKS"
+                            expandedCategoriesList + "APKS"
                         }
                     },
                     onToggleItem = { id ->
@@ -1803,11 +1925,12 @@ fun SmartCleanerTab(
     }
 
     if (isCleaningProgress) {
-        LaunchedEffect(Unit) {
-            delay(1200)
-            val count = selectedFilesToClean.size
+        LaunchedEffect(isCleaningProgress) {
+            val snapshotFiles = selectedFilesToClean.toList()
+            val count = snapshotFiles.size
             val bytes = totalSelectedSize
-            onDeleteFiles(selectedFilesToClean)
+            delay(1200)
+            onDeleteFiles(snapshotFiles)
             lastCleanedBytes = bytes
             lastCleanedItemsCount = count
             isCleaningProgress = false
@@ -1819,7 +1942,9 @@ fun SmartCleanerTab(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .padding(16.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -1829,7 +1954,12 @@ fun SmartCleanerTab(
                     Spacer(modifier = Modifier.height(20.dp))
                     Text("Executando Limpeza...", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Removendo itens selecionados e liberando memória...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Removendo itens selecionados e liberando memória...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
@@ -1839,7 +1969,10 @@ fun SmartCleanerTab(
         AlertDialog(
             onDismissRequest = { showCleanSuccessDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 24.dp),
             icon = {
                 Icon(
                     Icons.Default.CheckCircle,
@@ -1857,8 +1990,11 @@ fun SmartCleanerTab(
                 )
             },
             confirmButton = {
-                Button(onClick = { showCleanSuccessDialog = false }) {
-                    Text("Entendido")
+                Button(
+                    onClick = { showCleanSuccessDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Entendido", maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -2022,7 +2158,7 @@ private fun CleanerCategoryCard(
                     onClick = onToggleExpand,
                     modifier = Modifier
                         .padding(top = 2.dp)
-                        .size(36.dp)
+                        .size(48.dp)
                 ) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -2057,30 +2193,34 @@ private fun CleanerCategoryCard(
                             text = "Seleção Individual ($selectedCount/$totalCount):",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilledTonalButton(
                                 onClick = onSelectAll,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.height(30.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.SelectAll, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Todos", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Todos", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
 
                             OutlinedButton(
                                 onClick = onDeselectAll,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.height(30.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Deselect, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Nenhum", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Nenhum", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -2190,9 +2330,11 @@ private fun CleanerCategoryCard(
                                                 Text(
                                                     text = formatFileSize(fileItem.size),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontSize = 10.5.sp,
+                                                    fontSize = 11.sp,
                                                     color = if (isItemSelected) iconColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                                 )
                                             }

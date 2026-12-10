@@ -44,8 +44,10 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
@@ -70,6 +72,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -432,7 +436,9 @@ fun ArcboxMediaViewerModal(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .statusBarsPadding()
-                                .padding(top = 70.dp, end = 16.dp)
+                                .padding(top = 70.dp, end = 16.dp, start = 16.dp)
+                                .widthIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState())
                                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
                                 .padding(16.dp)
                         ) {
@@ -440,7 +446,9 @@ fun ArcboxMediaViewerModal(
                                 Text(
                                     "Caminho: ${item.path}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
@@ -517,15 +525,19 @@ fun ArcboxImageViewerScreen(
     var isDownloadingCloudFile by remember(item.path, isImageComplete) {
         mutableStateOf(item.path.startsWith("/cloud/") && !isImageComplete)
     }
+    var cloudDownloadFailed by remember(item.path, item.safUriString) { mutableStateOf(false) }
+    var retryDownloadTrigger by remember(item.path, item.safUriString) { mutableIntStateOf(0) }
     var downloadProgress by remember(item.path) { mutableFloatStateOf(0f) }
 
     HideSystemBarsEffect(showControls, isLightBackground = backgroundModeIndex == 2)
 
-    LaunchedEffect(item.path, item.safUriString, isImageComplete) {
+    LaunchedEffect(item.path, item.safUriString, isImageComplete, retryDownloadTrigger) {
         showControls = true
         lastTouchTime = System.currentTimeMillis()
         if (item.path.startsWith("/cloud/") && !isImageComplete) {
             isDownloadingCloudFile = true
+            cloudDownloadFailed = false
+            downloadProgress = 0f
             val repository = com.example.data.repository.FileRepository(context)
             try {
                 val ok = repository.downloadCloudFile(item.path) { p ->
@@ -534,10 +546,13 @@ fun ArcboxImageViewerScreen(
                 if (ok) {
                     imageVersion = System.currentTimeMillis()
                 } else {
+                    cloudDownloadFailed = true
                     toastFeedback = "Falha ao baixar imagem da nuvem"
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                cloudDownloadFailed = true
+                toastFeedback = "Falha ao baixar imagem da nuvem"
             } finally {
                 isDownloadingCloudFile = false
             }
@@ -718,7 +733,7 @@ fun ArcboxImageViewerScreen(
                             isCropMode = false
                             fineRotation = 0f
                         },
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -742,6 +757,7 @@ fun ArcboxImageViewerScreen(
                             fontWeight = FontWeight.Bold,
                             color = topBarTextColor,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             fontSize = 18.sp
                         )
 
@@ -755,14 +771,15 @@ fun ArcboxImageViewerScreen(
                             color = topBarSubtitleColor,
                             fontWeight = FontWeight.Normal,
                             fontSize = 12.5.sp,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     IconButton(
                         onClick = { showInfoModal = true },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .background(if (isLightBg) Color(0x1F0F172A) else Color(0x33FFFFFF), CircleShape)
                     ) {
                         Icon(
@@ -923,11 +940,11 @@ fun ArcboxImageViewerScreen(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.height(46.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Cancelar", modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cancelar")
+                            Text("Cancelar", maxLines = 1, softWrap = false)
                         }
 
                         IconButton(
@@ -940,7 +957,7 @@ fun ArcboxImageViewerScreen(
                                 selectedAspectIndex = 0
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(48.dp)
                                 .background(Color.White.copy(alpha = 0.18f), CircleShape)
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = "Redefinir", tint = Color.White)
@@ -955,11 +972,11 @@ fun ArcboxImageViewerScreen(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.height(46.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Check, contentDescription = "Salvar", modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Salvar", fontWeight = FontWeight.Bold)
+                            Text("Salvar", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -1129,7 +1146,7 @@ fun ArcboxImageViewerScreen(
                 IconButton(
                     onClick = { showInfoModal = true },
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .background(if (isLightBg) Color(0x1F0F172A) else Color(0x33FFFFFF), CircleShape)
                 ) {
                     Icon(
@@ -1174,7 +1191,10 @@ fun ArcboxImageViewerScreen(
                         .background(Color.Black.copy(alpha = 0.88f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
                         CircularProgressIndicator(
                             progress = { downloadProgress },
                             color = MaterialTheme.colorScheme.primary
@@ -1183,8 +1203,54 @@ fun ArcboxImageViewerScreen(
                         Text(
                             "Baixando e descriptografando imagem...",
                             color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
                         )
+                    }
+                }
+            } else if (cloudDownloadFailed && !isImageComplete) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.9f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .widthIn(max = 360.dp)
+                            .padding(24.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Falha ao carregar imagem da nuvem",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Verifique sua conexão e tente baixar novamente.",
+                            color = Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Button(
+                            onClick = { retryDownloadTrigger++ },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Tentar novamente", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -1302,6 +1368,11 @@ fun ArcboxImageViewerScreen(
         if (showCropSaveConfirmationDialog) {
             AlertDialog(
                 onDismissRequest = { showCropSaveConfirmationDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 480.dp)
+                    .padding(horizontal = 24.dp),
                 icon = {
                     Icon(Icons.Default.Crop, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(32.dp))
                 },
@@ -1356,9 +1427,10 @@ fun ArcboxImageViewerScreen(
                                 }
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Substituir Original")
+                        Text("Substituir Original", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 dismissButton = {
@@ -1404,9 +1476,10 @@ fun ArcboxImageViewerScreen(
                                     }
                                 }
                             }
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Salvar Cópia")
+                        Text("Salvar Cópia", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             )
@@ -1424,6 +1497,10 @@ fun ArcboxImageViewerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 32.dp)
             ) {
@@ -1487,19 +1564,23 @@ fun ArcboxImageViewerScreen(
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = Color(0xFFEF4444)
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Excluir")
+                            Text("Excluir", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
                     Button(
                         onClick = { showInfoModal = false },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("Fechar")
+                        Text("Fechar", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1527,6 +1608,10 @@ fun ArcboxImageViewerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 32.dp)
             ) {
@@ -1634,7 +1719,9 @@ private fun DetailRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
@@ -1642,8 +1729,10 @@ private fun DetailRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
             maxLines = 2,
-            modifier = Modifier.weight(1f, fill = false)
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }

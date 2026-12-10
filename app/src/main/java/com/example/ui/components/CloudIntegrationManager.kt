@@ -18,9 +18,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -187,12 +189,12 @@ fun OAuthCloudConnectModal(
     val hostView = LocalView.current
     val cloudService = remember(context) { CloudStorageService.getInstance(context) }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = E-mail e Senha, 1 = Chave / Token
-    var serverUrlInput by remember { mutableStateOf(provider.defaultServerUrl) }
-    var emailInput by remember { mutableStateOf(provider.defaultEmail) }
-    var passwordInput by remember { mutableStateOf("") }
-    var tokenInput by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable(provider.id) { mutableIntStateOf(0) } // 0 = E-mail e Senha, 1 = Chave / Token
+    var serverUrlInput by rememberSaveable(provider.id) { mutableStateOf(provider.defaultServerUrl) }
+    var emailInput by rememberSaveable(provider.id) { mutableStateOf(provider.defaultEmail) }
+    var passwordInput by rememberSaveable(provider.id) { mutableStateOf("") }
+    var tokenInput by rememberSaveable(provider.id) { mutableStateOf("") }
+    var showPassword by rememberSaveable(provider.id) { mutableStateOf(false) }
 
     var isAuthenticating by remember { mutableStateOf(false) }
     var authStepText by remember { mutableStateOf("") }
@@ -700,7 +702,7 @@ fun OAuthCloudConnectModal(
                                 .heightIn(min = 48.dp)
                                 .testTag("cloud_cancel_button")
                         ) {
-                            Text("Cancelar")
+                            Text("Cancelar", maxLines = 1, softWrap = false)
                         }
 
                         Button(
@@ -714,7 +716,13 @@ fun OAuthCloudConnectModal(
                         ) {
                             Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Conectar", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Conectar",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 } else {
@@ -791,19 +799,40 @@ fun CloudIntegrationManagerDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text("Armazenamento em Nuvem", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Armazenamento em Nuvem",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("cloud_manager_close_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                 )
 
-                LazyColumn(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    contentAlignment = Alignment.TopCenter
                 ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 760.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     // Section title for Providers
                     item {
                         Text(
@@ -835,6 +864,7 @@ fun CloudIntegrationManagerDialog(
                             onDisconnect = { onDisconnectProvider(provider) },
                             onExplorePath = { onOpenCloudPath(provider.path) }
                         )
+                    }
                     }
                 }
             }
@@ -927,9 +957,11 @@ fun CloudProviderCard(
                     ) {
                         Text(
                             text = "ATIVO",
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = provider.primaryColor,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -956,8 +988,13 @@ fun CloudProviderCard(
                         text = if (realTotal > 0L) "${formatFileSize(realUsed)} / ${formatFileSize(realTotal)}" else "Conectado",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = provider.primaryColor
+                        color = provider.primaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -968,6 +1005,9 @@ fun CloudProviderCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = provider.primaryColor,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -983,22 +1023,36 @@ fun CloudProviderCard(
                         onClick = onExplorePath,
                         colors = ButtonDefaults.buttonColors(containerColor = provider.primaryColor),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("ABRIR", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "ABRIR",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     OutlinedButton(
                         onClick = onDisconnect,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("DESCONECTAR", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "DESCONECTAR",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             } else {
@@ -1008,11 +1062,19 @@ fun CloudProviderCard(
                     onClick = onConnect,
                     colors = ButtonDefaults.buttonColors(containerColor = provider.primaryColor),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("CONECTAR", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        text = "CONECTAR",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }

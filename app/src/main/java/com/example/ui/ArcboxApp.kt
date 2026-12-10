@@ -5,17 +5,27 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
@@ -45,17 +55,28 @@ fun ArcboxApp(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showNewFolderDialog by remember { mutableStateOf(false) }
-    var showNewFileDialog by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showCompressDialog by remember { mutableStateOf(false) }
-    var showDeleteConfirmationDialog by remember { mutableStateOf(false) }
+    var showNewFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var showNewFileDialog by rememberSaveable { mutableStateOf(false) }
+    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
+    var showCompressDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirmationDialog by rememberSaveable { mutableStateOf(false) }
+    var directDeletePaths by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var filesToDeleteDirectly by remember { mutableStateOf<List<com.example.data.models.FileItem>?>(null) }
-    var isDirectDeletePermanent by remember { mutableStateOf(false) }
+    var isDirectDeletePermanent by rememberSaveable { mutableStateOf(false) }
     var activeNotificationText by remember { mutableStateOf<String?>(null) }
 
-    var inputName by remember { mutableStateOf("") }
+    var inputName by rememberSaveable { mutableStateOf("") }
+    var renameTargetPath by rememberSaveable { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<com.example.data.models.FileItem?>(null) }
+    val resolvedRenameTarget = remember(renameTarget, renameTargetPath, uiState.currentFiles) {
+        renameTarget ?: renameTargetPath?.let { path -> uiState.currentFiles.find { it.path == path } }
+    }
+    val resolvedDirectDeleteFiles = remember(filesToDeleteDirectly, directDeletePaths, uiState.currentFiles, uiState.largeFiles, uiState.activeMediaItem) {
+        filesToDeleteDirectly ?: directDeletePaths?.let { paths ->
+            val lookup = (uiState.currentFiles + uiState.largeFiles + listOfNotNull(uiState.activeMediaItem)).associateBy { it.path }
+            paths.mapNotNull { lookup[it] }.takeIf { it.isNotEmpty() }
+        }
+    }
     val localFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val localKeyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
@@ -121,6 +142,7 @@ fun ArcboxApp(
             showRenameDialog ||
             showCompressDialog ||
             showDeleteConfirmationDialog ||
+            resolvedDirectDeleteFiles != null ||
             isUpdateModalActive
 
     val hasActiveModalOrOverlay = drawerState.isOpen || hasOtherModalOrOverlay
@@ -164,9 +186,17 @@ fun ArcboxApp(
             drawerState.isOpen -> scope.launch { drawerState.close() }
             showNewFolderDialog -> showNewFolderDialog = false
             showNewFileDialog -> showNewFileDialog = false
-            showRenameDialog -> showRenameDialog = false
+            showRenameDialog -> {
+                showRenameDialog = false
+                renameTarget = null
+                renameTargetPath = null
+            }
             showCompressDialog -> showCompressDialog = false
             showDeleteConfirmationDialog -> showDeleteConfirmationDialog = false
+            resolvedDirectDeleteFiles != null -> {
+                filesToDeleteDirectly = null
+                directDeletePaths = null
+            }
             uiState.oauthConnectProvider != null -> viewModel.closeOAuthFlow()
             uiState.activeApkInfo != null -> viewModel.closeApkInspector()
             uiState.activeZipFile != null -> viewModel.closeZipArchive()
@@ -273,7 +303,8 @@ fun ArcboxApp(
                             trashCount = uiState.trashItems.size,
                             isGlobalSearch = uiState.isGlobalSearch,
                             onToggleGlobalSearch = { viewModel.toggleGlobalSearch() },
-                            searchHistory = uiState.searchHistory
+                            searchHistory = uiState.searchHistory,
+                            isAppManagerOpen = uiState.isAppManagerOpen
                         )
 
                         if (uiState.tempZipSourcePath != null) {
@@ -302,20 +333,25 @@ fun ArcboxApp(
                                                 text = "Pasta Temporária (Conteúdo ZIP)",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "Clique no ícone de extração para salvar arquivos.",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
                                     TextButton(
                                         onClick = { viewModel.exitTempZipView() },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("Sair", style = MaterialTheme.typography.labelMedium)
+                                        Text("Sair", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -344,7 +380,9 @@ fun ArcboxApp(
                                             text = "Favoritos (${uiState.currentFiles.size} itens)",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -374,18 +412,21 @@ fun ArcboxApp(
                                             text = "${uiState.currentFiles.size} resultados para \"${uiState.searchQuery}\"",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     TextButton(
                                         onClick = { viewModel.setSearchQuery("") },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("Limpar", style = MaterialTheme.typography.labelMedium)
+                                        Text("Limpar", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
-                        } else {
+                        } else if (!uiState.isAppManagerOpen) {
                             ArcboxBreadcrumbHeader(
                                 currentPath = uiState.currentPath,
                                 storageVolumes = uiState.storageVolumes,
@@ -413,18 +454,36 @@ fun ArcboxApp(
                                     Tab(
                                         selected = uiState.appSubFilter != "SYSTEM",
                                         onClick = { viewModel.setAppSubFilter("USER") },
-                                        text = { Text("Apps do Usuário", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                        text = {
+                                            Text(
+                                                "Apps do Usuário",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     )
                                     Tab(
                                         selected = uiState.appSubFilter == "SYSTEM",
                                         onClick = { viewModel.setAppSubFilter("SYSTEM") },
-                                        text = { Text("Apps do Sistema", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                        text = {
+                                            Text(
+                                                "Apps do Sistema",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     )
                                 }
 
                                 IconButton(
                                     onClick = { viewModel.closeAppManager() },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
@@ -463,7 +522,7 @@ fun ArcboxApp(
                                 contentDescription = "Arquivos"
                             )
                         },
-                        label = { Text("Arquivos") },
+                        label = { Text("Arquivos", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -484,7 +543,7 @@ fun ArcboxApp(
                                 contentDescription = "Recentes"
                             )
                         },
-                        label = { Text("Recentes") },
+                        label = { Text("Recentes", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -505,7 +564,7 @@ fun ArcboxApp(
                                 contentDescription = "Favoritos"
                             )
                         },
-                        label = { Text("Favoritos") },
+                        label = { Text("Favoritos", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -525,7 +584,7 @@ fun ArcboxApp(
                                 contentDescription = "Lixeira"
                             )
                         },
-                        label = { Text("Lixeira") },
+                        label = { Text("Lixeira", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -628,6 +687,7 @@ fun ArcboxApp(
                         onClearClipboard = { viewModel.clearClipboard() },
                         onRenameItem = { item ->
                             renameTarget = item
+                            renameTargetPath = item.path
                             inputName = item.name
                             showRenameDialog = true
                         },
@@ -646,7 +706,8 @@ fun ArcboxApp(
                         tempZipSourcePath = uiState.tempZipSourcePath,
                         onExtractIndividual = { viewModel.extractIndividualFileFromTemp(it) },
                         onUninstallApp = { packageName -> viewModel.uninstallUserApp(context, packageName) },
-                        onOpenAppSettings = { packageName -> viewModel.openAppSettings(context, packageName) }
+                        onOpenAppSettings = { packageName -> viewModel.openAppSettings(context, packageName) },
+                        isAppManagerOpen = uiState.isAppManagerOpen
                     )
 
                     if (uiState.isLoading) {
@@ -749,6 +810,7 @@ fun ArcboxApp(
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .imePadding()
                         .padding(bottom = 84.dp)
                 )
             }
@@ -822,6 +884,7 @@ fun ArcboxApp(
                 onDelete = { item ->
                     if (uiState.confirmDelete) {
                         filesToDeleteDirectly = listOf(item)
+                        directDeletePaths = listOf(item.path)
                         isDirectDeletePermanent = false
                     } else {
                         viewModel.deleteFilesDirectly(listOf(item), permanently = false)
@@ -849,6 +912,7 @@ fun ArcboxApp(
                 onDeleteFiles = { files ->
                     if (uiState.confirmDelete) {
                         filesToDeleteDirectly = files
+                        directDeletePaths = files.map { it.path }
                         isDirectDeletePermanent = uiState.deletePermanently
                     } else {
                         viewModel.deleteFilesDirectly(files, uiState.deletePermanently)
@@ -990,231 +1054,83 @@ fun ArcboxApp(
 
         // Dialogs
         if (showNewFolderDialog) {
-            AlertDialog(
-                onDismissRequest = { 
+            ArcboxValidatedNameDialog(
+                title = "Criar Nova Pasta",
+                label = "Nome da Pasta",
+                confirmLabel = "Criar",
+                value = inputName,
+                onValueChange = { inputName = it },
+                onConfirm = { validName ->
+                    viewModel.createFolder(validName)
+                    showNewFolderDialog = false
+                },
+                onDismiss = {
                     localFocusManager.clearFocus(force = true)
                     localKeyboardController?.hide()
-                    showNewFolderDialog = false 
-                },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                title = { Text("Criar Nova Pasta") },
-                text = {
-                    DisposableEffect(Unit) {
-                        onDispose {
-                            localFocusManager.clearFocus(force = true)
-                            localKeyboardController?.hide()
-                        }
-                    }
-                    OutlinedTextField(
-                        value = inputName,
-                        onValueChange = { inputName = it },
-                        label = { Text("Nome da Pasta") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onDone = {
-                                localFocusManager.clearFocus(force = true)
-                                localKeyboardController?.hide()
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        if (inputName.isNotBlank()) {
-                            viewModel.createFolder(inputName.trim())
-                        }
-                        showNewFolderDialog = false
-                    }) {
-                        Text("Criar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { 
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        showNewFolderDialog = false 
-                    }) { Text("Cancelar") }
+                    showNewFolderDialog = false
                 }
             )
         }
 
         if (showNewFileDialog) {
-            AlertDialog(
-                onDismissRequest = { 
+            ArcboxValidatedNameDialog(
+                title = "Criar Novo Arquivo",
+                label = "Nome do Arquivo (ex: nota.txt)",
+                confirmLabel = "Criar",
+                value = inputName,
+                onValueChange = { inputName = it },
+                onConfirm = { validName ->
+                    viewModel.createFile(validName)
+                    showNewFileDialog = false
+                },
+                onDismiss = {
                     localFocusManager.clearFocus(force = true)
                     localKeyboardController?.hide()
-                    showNewFileDialog = false 
-                },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                title = { Text("Criar Novo Arquivo") },
-                text = {
-                    DisposableEffect(Unit) {
-                        onDispose {
-                            localFocusManager.clearFocus(force = true)
-                            localKeyboardController?.hide()
-                        }
-                    }
-                    OutlinedTextField(
-                        value = inputName,
-                        onValueChange = { inputName = it },
-                        label = { Text("Nome do Arquivo (ex: nota.txt)") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onDone = {
-                                localFocusManager.clearFocus(force = true)
-                                localKeyboardController?.hide()
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        if (inputName.isNotBlank()) {
-                            viewModel.createFile(inputName.trim())
-                        }
-                        showNewFileDialog = false
-                    }) {
-                        Text("Criar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { 
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        showNewFileDialog = false 
-                    }) { Text("Cancelar") }
+                    showNewFileDialog = false
                 }
             )
         }
 
-        if (showRenameDialog && renameTarget != null) {
-            AlertDialog(
-                onDismissRequest = { 
+        if (showRenameDialog && resolvedRenameTarget != null) {
+            val target = resolvedRenameTarget
+            ArcboxValidatedNameDialog(
+                title = "Renomear Item",
+                label = "Novo Nome",
+                confirmLabel = "Salvar",
+                value = inputName,
+                originalName = target.name,
+                onValueChange = { inputName = it },
+                onConfirm = { validName ->
+                    viewModel.renameItem(target, validName)
+                    showRenameDialog = false
+                    renameTarget = null
+                    renameTargetPath = null
+                },
+                onDismiss = {
                     localFocusManager.clearFocus(force = true)
                     localKeyboardController?.hide()
-                    showRenameDialog = false 
-                },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                title = { Text("Renomear Item") },
-                text = {
-                    DisposableEffect(Unit) {
-                        onDispose {
-                            localFocusManager.clearFocus(force = true)
-                            localKeyboardController?.hide()
-                        }
-                    }
-                    OutlinedTextField(
-                        value = inputName,
-                        onValueChange = { inputName = it },
-                        label = { Text("Novo Nome") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onDone = {
-                                localFocusManager.clearFocus(force = true)
-                                localKeyboardController?.hide()
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        renameTarget?.let { target ->
-                            if (inputName.isNotBlank()) {
-                                viewModel.renameItem(target, inputName.trim())
-                            }
-                        }
-                        showRenameDialog = false
-                    }) {
-                        Text("Salvar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { 
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        showRenameDialog = false 
-                    }) { Text("Cancelar") }
+                    showRenameDialog = false
+                    renameTarget = null
+                    renameTargetPath = null
                 }
             )
         }
 
         if (showCompressDialog) {
-            AlertDialog(
-                onDismissRequest = { 
+            ArcboxValidatedNameDialog(
+                title = "Compactar em ZIP",
+                label = "Nome do arquivo ZIP",
+                confirmLabel = "Compactar",
+                value = inputName,
+                onValueChange = { inputName = it },
+                onConfirm = { validName ->
+                    viewModel.compressSelectedToZip(validName)
+                    showCompressDialog = false
+                },
+                onDismiss = {
                     localFocusManager.clearFocus(force = true)
                     localKeyboardController?.hide()
-                    showCompressDialog = false 
-                },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                title = { Text("Compactar em ZIP") },
-                text = {
-                    DisposableEffect(Unit) {
-                        onDispose {
-                            localFocusManager.clearFocus(force = true)
-                            localKeyboardController?.hide()
-                        }
-                    }
-                    OutlinedTextField(
-                        value = inputName,
-                        onValueChange = { inputName = it },
-                        label = { Text("Nome do arquivo ZIP") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onDone = {
-                                localFocusManager.clearFocus(force = true)
-                                localKeyboardController?.hide()
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        if (inputName.isNotBlank()) {
-                            viewModel.compressSelectedToZip(inputName.trim())
-                        }
-                        showCompressDialog = false
-                    }) {
-                        Text("Compactar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { 
-                        localFocusManager.clearFocus(force = true)
-                        localKeyboardController?.hide()
-                        showCompressDialog = false 
-                    }) { Text("Cancelar") }
+                    showCompressDialog = false
                 }
             )
         }
@@ -1223,13 +1139,18 @@ fun ArcboxApp(
             AlertDialog(
                 onDismissRequest = { showDeleteConfirmationDialog = false },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                title = { 
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 480.dp)
+                    .padding(horizontal = 24.dp),
+                title = {
                     Text(
-                        text = if (uiState.deletePermanently) "Excluir permanentemente" else "Mover para Lixeira"
-                    ) 
+                        text = if (uiState.deletePermanently) "Excluir permanentemente" else "Mover para Lixeira",
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
-                text = { 
+                text = {
                     val count = uiState.selectedItems.size
                     val message = if (count == 1) {
                         val firstItemName = uiState.selectedItems.firstOrNull()?.name ?: "o arquivo"
@@ -1239,7 +1160,10 @@ fun ArcboxApp(
                         if (uiState.deletePermanently) "Deseja realmente excluir permanentemente os $count itens selecionados? Esta ação não poderá ser desfeita."
                         else "Deseja realmente mover os $count itens selecionados para a Lixeira?"
                     }
-                    Text(message)
+                    Text(
+                        text = message,
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
                 },
                 confirmButton = {
                     Button(
@@ -1247,28 +1171,40 @@ fun ArcboxApp(
                             viewModel.deleteSelected(uiState.deletePermanently)
                             showDeleteConfirmationDialog = false
                         },
+                        modifier = Modifier.heightIn(min = 48.dp),
                         colors = if (uiState.deletePermanently) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()
                     ) {
-                        Text(if (uiState.deletePermanently) "Excluir" else "Mover")
+                        Text(if (uiState.deletePermanently) "Excluir" else "Mover", maxLines = 1, softWrap = false)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteConfirmationDialog = false }) {
-                        Text("Cancelar")
+                    TextButton(
+                        onClick = { showDeleteConfirmationDialog = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Cancelar", maxLines = 1, softWrap = false)
                     }
                 }
             )
         }
 
-        filesToDeleteDirectly?.let { files ->
+        resolvedDirectDeleteFiles?.let { files ->
             val permanent = isDirectDeletePermanent
             AlertDialog(
-                onDismissRequest = { filesToDeleteDirectly = null },
+                onDismissRequest = {
+                    filesToDeleteDirectly = null
+                    directDeletePaths = null
+                },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 480.dp)
+                    .padding(horizontal = 24.dp),
                 title = {
                     Text(
-                        text = if (permanent) "Excluir permanentemente" else "Mover para Lixeira"
+                        text = if (permanent) "Excluir permanentemente" else "Mover para Lixeira",
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 text = {
@@ -1279,28 +1215,38 @@ fun ArcboxApp(
                         if (permanent) "Deseja realmente excluir permanentemente os ${files.size} itens selecionados? Esta ação não poderá ser desfeita."
                         else "Deseja realmente mover os ${files.size} itens selecionados para a Lixeira?"
                     }
-                    Text(text = message)
+                    Text(
+                        text = message,
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
                 },
                 confirmButton = {
                     Button(
                         onClick = {
                             viewModel.deleteFilesDirectly(files, permanent)
                             filesToDeleteDirectly = null
-                            // If we deleted from media viewer, we should close it if the active media item is deleted
+                            directDeletePaths = null
                             uiState.activeMediaItem?.let { active ->
                                 if (files.any { it.path == active.path }) {
                                     viewModel.closeMediaViewer()
                                 }
                             }
                         },
+                        modifier = Modifier.heightIn(min = 48.dp),
                         colors = if (permanent) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()
                     ) {
-                        Text(if (permanent) "Excluir" else "Mover")
+                        Text(if (permanent) "Excluir" else "Mover", maxLines = 1, softWrap = false)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { filesToDeleteDirectly = null }) {
-                        Text("Cancelar")
+                    TextButton(
+                        onClick = {
+                            filesToDeleteDirectly = null
+                            directDeletePaths = null
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Cancelar", maxLines = 1, softWrap = false)
                     }
                 }
             )
@@ -1324,4 +1270,110 @@ fun ArcboxApp(
         }
         }
     }
+}
+
+internal fun validateFileNameInput(rawInput: String, originalName: String? = null): String? {
+    val trimmed = rawInput.trim()
+    return when {
+        trimmed.isEmpty() -> "Digite um nome válido."
+        trimmed == "." || trimmed == ".." -> "Nome reservado do sistema não é permitido."
+        trimmed.contains('/') || trimmed.contains('\u0000') -> "O caractere '/' não é permitido no nome."
+        originalName != null && trimmed == originalName -> "Informe um nome diferente do atual."
+        else -> null
+    }
+}
+
+@Composable
+fun ArcboxValidatedNameDialog(
+    title: String,
+    label: String,
+    confirmLabel: String,
+    value: String,
+    originalName: String? = null,
+    onValueChange: (String) -> Unit,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    fun attemptSubmit() {
+        val validationError = validateFileNameInput(value, originalName)
+        if (validationError != null) {
+            errorMessage = validationError
+        } else {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+            onConfirm(value.trim())
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Throwable) {}
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .imePadding()
+            .padding(horizontal = 24.dp),
+        title = {
+            Text(
+                text = title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = {
+                        errorMessage = null
+                        onValueChange(it)
+                    },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    isError = errorMessage != null,
+                    supportingText = errorMessage?.let { err ->
+                        { Text(err, color = MaterialTheme.colorScheme.error) }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { attemptSubmit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .testTag("name_dialog_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { attemptSubmit() },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("name_dialog_confirm_button")
+            ) {
+                Text(confirmLabel, maxLines = 1, softWrap = false)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("name_dialog_cancel_button")
+            ) {
+                Text("Cancelar", maxLines = 1, softWrap = false)
+            }
+        }
+    )
 }

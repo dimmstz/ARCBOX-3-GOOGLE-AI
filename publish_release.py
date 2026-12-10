@@ -2,16 +2,15 @@ import urllib.request, json, os
 
 token = os.environ.get('GITHUB_TOKEN', '')
 repo = 'dimmstz/ARCBOX-3-GOOGLE-AI'
-tag = 'v1.0.40'
-name = 'Arcbox File Manager v1.0.40'
-body = """## 🚀 Novidades da Versão v1.0.40
+tag = 'v1.0.41'
+name = 'Arcbox File Manager v1.0.41'
+body = """## 🚀 Novidades da Versão v1.0.41
 
-- 🔐 **Preenchimento Automático Nativo do Android no Login em Nuvem**:
-  - Suporte nativo ao gerenciador de senhas do Android (`AutofillNode`, `LocalAutofill`, `LocalAutofillTree` e `AutofillManager.requestAutofill`) diretamente nos campos de e-mail/usuário e senha do modal de conexão em nuvem, com botão rápido de preenchimento e envio/commit das credenciais ao autenticar.
-- ✨ **Interface de Autenticação Mais Limpa e Acessível**:
-  - Campo de senha renomeado para **"Senha do usuário"** em linha única, com `ImeAction.Next`/`Done`.
-  - Removidos o card redundante *"Usar a Senha Salva do Google"* e o botão *"Criar Pasta Segura Offline"*, além de melhorias de responsividade (`verticalScroll` + `imePadding`) e novo seletor de abas em pílula.
-  - Novos testes Robolectric (`OAuthCloudConnectModalTest`) validando o preenchimento automático e os elementos da interface.
+- 🧹 **Otimização e Limpeza na Tela de Apps Instalados**:
+  - Removidos a barra superior de filtros de categoria (`Todos`, `Imagens`, `Vídeos`, `Áudios`), o cabeçalho de breadcrumb (`Armazenamento`) e o Floating Action Button (FAB) / menu de criação de arquivos e pastas ao visualizar os aplicativos instalados (usuário e sistema), além de estado vazio dedicado e limpeza de seleção ao abrir o gerenciador de apps.
+- 🎨 **Auditoria Completa de Interface, Responsividade e Fluxos**:
+  - Ajustes de layout, tipografia, áreas seguras (`imePadding` e barras de sistema), contraste e alvos de toque mínimos (`48dp`) em modais, visualizadores (PDF, Código, Mídia, ZIP, APK), dashboard de armazenamento, lixeira, configurações e navegação.
+  - Prevenção de cliques duplos, validação de formulários, preservação de estados e novos testes automatizados (`AuditFlowsAndFormsTest`).
 """
 
 url = f'https://api.github.com/repos/{repo}/releases'

@@ -21,11 +21,17 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
@@ -56,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.util.BiometricAuthHelper
@@ -86,6 +93,7 @@ fun BiometricLockScreen(
     )
 
     fun requestAuthentication() {
+        if (isAuthenticating) return
         if (activity == null) {
             onUnlock()
             return
@@ -128,20 +136,25 @@ fun BiometricLockScreen(
             .testTag("biometric_lock_screen"),
         color = MaterialTheme.colorScheme.background
     ) {
-            Box(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -177,7 +190,8 @@ fun BiometricLockScreen(
                             text = "Arcbox Protegido",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -219,6 +233,7 @@ fun BiometricLockScreen(
                         // Primary Action Button
                         Button(
                             onClick = { requestAuthentication() },
+                            enabled = !isAuthenticating,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 52.dp)
@@ -246,7 +261,10 @@ fun BiometricLockScreen(
                                     text = if (authErrorMsg != null) "Tentar Novamente" else "Desbloquear com Biometria",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -256,7 +274,10 @@ fun BiometricLockScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             TextButton(
                                 onClick = onUnlock,
-                                modifier = Modifier.testTag("unlock_fallback_button")
+                                enabled = !isAuthenticating,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("unlock_fallback_button")
                             ) {
                                 Icon(
                                     Icons.Outlined.Lock,
@@ -271,7 +292,10 @@ fun BiometricLockScreen(
                                     else
                                         "Entrar no aplicativo",
                                     fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.widget.Toast
 import androidx.compose.animation.*
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,6 +127,7 @@ fun ArcboxSettingsModal(
     val context = LocalContext.current
     val activity = remember(context) { context.findFragmentActivity() }
     val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
 
     fun getFolderSize(file: java.io.File): Long {
         if (!file.exists()) return 0L
@@ -135,15 +137,16 @@ fun ArcboxSettingsModal(
         return size
     }
 
-    var cacheSizeMb by remember {
-        mutableStateOf(
-            run {
-                val thumbSize = getFolderSize(context.cacheDir.resolve("arcbox_thumbnails"))
-                val cloudCacheSize = getFolderSize(context.cacheDir.resolve("cloud_storage"))
-                val legacyCloudSize = getFolderSize(context.filesDir.resolve("cloud_storage"))
-                ((thumbSize + cloudCacheSize + legacyCloudSize).toFloat() / (1024 * 1024)).coerceAtLeast(0f)
-            }
-        )
+    var cacheSizeMb by remember { mutableFloatStateOf(0f) }
+    var isClearingCache by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        cacheSizeMb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val thumbSize = getFolderSize(context.cacheDir.resolve("arcbox_thumbnails"))
+            val cloudCacheSize = getFolderSize(context.cacheDir.resolve("cloud_storage"))
+            val legacyCloudSize = getFolderSize(context.filesDir.resolve("cloud_storage"))
+            ((thumbSize + cloudCacheSize + legacyCloudSize).toFloat() / (1024 * 1024)).coerceAtLeast(0f)
+        }
     }
 
     Dialog(
@@ -168,17 +171,24 @@ fun ArcboxSettingsModal(
                             Text(
                                 text = "Configurações Avançadas",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Personalização, Desempenho & Segurança",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onClose) {
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                         }
                     },
@@ -186,9 +196,15 @@ fun ArcboxSettingsModal(
                         TextButton(
                             onClick = {
                                 onRestoreDefaults()
-                            }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Restaurar", color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = "Restaurar",
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -198,15 +214,21 @@ fun ArcboxSettingsModal(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                // Scrollable Content
-                Column(
+                // Scrollable Content (centered on wide/tablet screens)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                        .weight(1f),
+                    contentAlignment = Alignment.TopCenter
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 760.dp)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
 
                     // CATEGORY 1: APARÊNCIA & PERSONALIZAÇÃO
                     SettingsSectionCard(
@@ -368,7 +390,7 @@ fun ArcboxSettingsModal(
                                                 text = option.label,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = if (option == AccentColorOption.PRETO || option == AccentColorOption.PERSONALIZADO) 8.5.sp else 9.5.sp,
+                                                fontSize = 11.sp,
                                                 color = if (isSelected) {
                                                     when {
                                                         isPreto -> if (isDark) Color.White else Color(0xFF18181B)
@@ -379,6 +401,7 @@ fun ArcboxSettingsModal(
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 },
                                                 maxLines = 1,
+                                                softWrap = false,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
@@ -510,7 +533,7 @@ fun ArcboxSettingsModal(
                                                         Text(
                                                             text = preset.name,
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            fontSize = 9.5.sp,
+                                                            fontSize = 11.sp,
                                                             fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Normal,
                                                             color = if (isPresetSelected) {
                                                                 if (isDark) preset.darkColor else preset.color
@@ -518,6 +541,7 @@ fun ArcboxSettingsModal(
                                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                                             },
                                                             maxLines = 1,
+                                                            softWrap = false,
                                                             overflow = TextOverflow.Ellipsis,
                                                             textAlign = TextAlign.Center
                                                         )
@@ -657,7 +681,7 @@ fun ArcboxSettingsModal(
                                                 ) {
                                                     Text(
                                                         text = badgeLabel,
-                                                        fontSize = 10.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.Medium,
                                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -738,27 +762,36 @@ fun ArcboxSettingsModal(
                             }
                             Button(
                                 onClick = {
-                                    try {
-                                        val coilLoader = coil.Coil.imageLoader(context)
-                                        coilLoader.memoryCache?.clear()
-                                        coilLoader.diskCache?.clear()
-                                    } catch (_: Exception) {}
-                                    try {
-                                        context.cacheDir.resolve("arcbox_thumbnails").deleteRecursively()
-                                    } catch (_: Exception) {}
-                                    try {
-                                        context.cacheDir.resolve("cloud_storage").deleteRecursively()
-                                    } catch (_: Exception) {}
-                                    try {
-                                        context.filesDir.resolve("cloud_storage").deleteRecursively()
-                                    } catch (_: Exception) {}
-                                    cacheSizeMb = 0.0f
-                                    Toast.makeText(context, "Cache limpo com sucesso!", Toast.LENGTH_SHORT).show()
+                                    if (isClearingCache) return@Button
+                                    isClearingCache = true
+                                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        try {
+                                            val coilLoader = coil.Coil.imageLoader(context)
+                                            coilLoader.memoryCache?.clear()
+                                            coilLoader.diskCache?.clear()
+                                        } catch (_: Exception) {}
+                                        try {
+                                            context.cacheDir.resolve("arcbox_thumbnails").deleteRecursively()
+                                        } catch (_: Exception) {}
+                                        try {
+                                            context.cacheDir.resolve("cloud_storage").deleteRecursively()
+                                        } catch (_: Exception) {}
+                                        try {
+                                            context.filesDir.resolve("cloud_storage").deleteRecursively()
+                                        } catch (_: Exception) {}
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            cacheSizeMb = 0.0f
+                                            isClearingCache = false
+                                            Toast.makeText(context, "Cache limpo com sucesso!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 },
+                                enabled = !isClearingCache,
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Limpar", fontSize = 12.sp)
+                                Text("Limpar", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -916,10 +949,17 @@ fun ArcboxSettingsModal(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 12.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Abrir Gerenciador de Nuvem", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Abrir Gerenciador de Nuvem",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         
                         CloudSyncRow(
@@ -1018,22 +1058,40 @@ fun ArcboxSettingsModal(
                             Button(
                                 onClick = onRequestRootAccess,
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (isRootGranted) "Reverificar Root" else "Solicitar Root (su)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (isRootGranted) "Reverificar Root" else "Solicitar Root (su)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             if (isRootAvailable) {
                                 OutlinedButton(
                                     onClick = onRemountSystemRw,
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Remontar R/W", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "Remontar R/W",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -1088,6 +1146,7 @@ fun ArcboxSettingsModal(
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
+                    }
                 }
             }
         }
@@ -1235,22 +1294,28 @@ fun CloudSyncRow(
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (isConnected) "Conectado • ${userEmail.ifEmpty { "Sincronizado" }}" else "Não conectado",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        
+
+        Spacer(modifier = Modifier.width(8.dp))
+
         Button(
             onClick = { onToggleConnect(!isConnected) },
             colors = ButtonDefaults.buttonColors(
@@ -1258,13 +1323,15 @@ fun CloudSyncRow(
                 contentColor = if (isConnected) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
             ),
             shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(34.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(
                 text = if (isConnected) "Desconectar" else "Conectar",
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
